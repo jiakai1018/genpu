@@ -1,0 +1,5 @@
+data/
+site_build/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
