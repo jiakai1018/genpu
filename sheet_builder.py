@@ -25,7 +25,6 @@ from urllib.parse import quote
 from chord_tools import chord_name, key_name, parse_chord, parse_key
 from library import get_song
 from lyrics_processor import is_punctuation, line_text, read_srt
-from ruby import add_ruby
 
 LEAD = 0.35            # 和弦比這句開始早 0.35 秒以內，還是算這一句的
 CHAR_SLACK = 0.15      # 和弦比某個字早 0.15 秒以內，就放在這個字上
@@ -423,7 +422,6 @@ def sheet_data(song_id, data_dir, compute_bars=True):
     downbeats = load_bars(song_id, data_dir, chords, compute=compute_bars)
     add_bars(rows, chords, downbeats)
     sections = mark_sections(rows, song.get("title", ""))
-    add_ruby(rows)
     write_final_csv(song_id, rows, key, data_dir)
     data = {
         "song_id": song_id,

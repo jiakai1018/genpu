@@ -29,6 +29,8 @@ import sys
 import tempfile
 import unicodedata
 
+from whisper_opts import transcribe_kwargs, with_size_fallback
+
 MAX_LINE_CHARS = 18       # 一句超過這麼多字，就在停頓最長的地方切開
 LINE_GAP_SPLIT = 0.6      # 字和字之間停頓超過這麼多秒，也切成新的一句
 INITIAL_PROMPT = "以下是一首華語流行歌曲的歌詞，使用繁體中文。"
@@ -249,19 +251,25 @@ def clean_user_lyrics(text):
 
 
 def transcribe(vocals_path, model_size="medium", lyrics_lines=None):
+    """載入模型並轉錄／對齊。medium 遇到顯示卡記憶體不足時退回 small（whisper_opts）。"""
+    return with_size_fallback(lambda size: _transcribe(vocals_path, size, lyrics_lines), model_size)
+
+
+def _transcribe(vocals_path, model_size, lyrics_lines):
     kind, model = load_model(model_size)
+    fp32 = transcribe_kwargs()
     if lyrics_lines:
         if kind != "stable":
             raise ImportError("貼歌詞重新對齊（F7）需要 stable-ts：pip install stable-ts")
         text = "\n".join(lyrics_lines)
         try:
-            result = model.align(vocals_path, text, language="zh", original_split=True)
+            result = model.align(vocals_path, text, language="zh", original_split=True, **fp32)
         except TypeError:
-            result = model.align(vocals_path, text, language="zh")
+            result = model.align(vocals_path, text, language="zh", **fp32)
         lines = [split_characters(words) for words in words_from_result(result)]
         return [line for line in lines if line]
 
-    options = dict(language="zh", initial_prompt=INITIAL_PROMPT, condition_on_previous_text=False)
+    options = dict(language="zh", initial_prompt=INITIAL_PROMPT, condition_on_previous_text=False, **fp32)
     if kind == "stable":
         result = model.transcribe(vocals_path, **options)
     else:
