@@ -105,6 +105,34 @@ def test_estimate_bpm():
     assert sheet_pdf.estimate_bpm([]) is None
 
 
+def test_wide_chord_overhangs_plain_chars():
+    """和弦比字寬時往右蓋過後面沒有和弦的字，不把字撐開（和網頁一樣）。"""
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    cells = [{"c": "你", "chord": "Cmaj7/E", "bar": False, "soft": False},
+             {"c": "好", "chord": "", "bar": False, "soft": False}]
+    line = sheet_pdf.layout_lines(cells, font, 250)[0]
+    assert line[1]["x"] == pytest.approx(line[0]["w"])
+
+
+def test_break_prefers_bar_boundary():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    text = "走過那條熟悉的街風還是一樣的輕輕輕輕"
+    cells = [{"c": ch, "chord": "Am" if i == 9 else ("C" if i == 0 else ""), "bar": i in (0, 9), "soft": False}
+             for i, ch in enumerate(text)]
+    lines = sheet_pdf.layout_lines(cells, font, 15 * sheet_pdf.LYRIC_SIZE)
+    assert len(lines) == 2
+    assert lines[1][0]["c"] == "還" and lines[1][0]["bar"] and not lines[1][0]["soft"]
+
+
+def test_punctuation_never_starts_a_line():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    text = "天天天天天天天天天天，地地地地地地地地地地，"
+    cells = [{"c": ch, "chord": "", "bar": False, "soft": False} for ch in text]
+    for width in range(100, 300, 7):
+        for line in sheet_pdf.layout_lines(cells, font, width)[1:]:
+            assert line[0]["c"] not in sheet_pdf.NO_BREAK_BEFORE
+
+
 def test_latin_text_uses_latin_face():
     """「C major」「BPM 129」整段用英文字型，不會被中文字型撐開。"""
     parts = sheet_pdf.runs("調性 C major　BPM 129", "CJK")
@@ -126,6 +154,22 @@ def test_type_sizes_readable_on_phone():
     assert sheet_pdf.LYRIC_SIZE >= 16
     assert 12 <= sheet_pdf.CHORD_SIZE < sheet_pdf.LYRIC_SIZE
     assert sheet_pdf.TITLE_SIZE >= 20
+
+
+def test_footer_has_page_numbers(tmp_path):
+    out = sheet_pdf.build_pdf(sheet(30), str(tmp_path / "a.pdf"))
+    all_pages = pages(out)
+    assert len(all_pages) >= 2
+    assert f"1 / {len(all_pages)}" in all_pages[0].extract_text()
+
+
+def test_palette_matches_tokens():
+    import re
+    css = open(os.path.join(os.path.dirname(sheet_pdf.__file__), "sheet_tokens.css"), encoding="utf-8").read()
+    light = css.split(":root[data-theme=dark]")[0]
+    for name, value in sheet_pdf.PALETTE.items():
+        token = name.replace("_", "-")
+        assert re.search(rf"--{token}:\s*{value}\b", light, re.I), name
 
 
 def test_palette_is_single_source():
