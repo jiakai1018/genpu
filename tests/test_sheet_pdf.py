@@ -151,9 +151,105 @@ def test_sans_font_preferred():
 
 
 def test_type_sizes_readable_on_phone():
-    assert sheet_pdf.LYRIC_SIZE >= 16
-    assert 12 <= sheet_pdf.CHORD_SIZE < sheet_pdf.LYRIC_SIZE
-    assert sheet_pdf.TITLE_SIZE >= 20
+    """手機上看得清楚，但不要大到一首歌印成 9 頁：歌詞約 13～14pt、和弦約 10～11pt。"""
+    assert 13 <= sheet_pdf.LYRIC_SIZE <= 14.5
+    assert 10 <= sheet_pdf.CHORD_SIZE <= 11.5
+    assert sheet_pdf.TITLE_SIZE > sheet_pdf.LYRIC_SIZE
+
+
+# ---------- 重複段落合併 ----------
+
+F = [5, "maj", 5]
+EM = [4, "min", 4]
+DM = [2, "min", 2]
+VERSE_CHORDS = [{0: C, 2: G, 4: AM, 6: EM}, {0: F, 2: C, 4: DM, 6: G}]
+
+
+def section(label, texts, chords=VERSE_CHORDS, kind="verse"):
+    rows = []
+    for i, text in enumerate(texts):
+        rows.append(lyric_row(text, chords[i % len(chords)], label if i == 0 else None, bars={0, 4}))
+        rows[-1]["kind"] = kind
+    return rows
+
+
+def groups_of(rows):
+    return sheet_pdf.merge_repeats(sheet_pdf.group_rows(rows), False)
+
+
+def test_repeat_with_new_lyrics_stacks_under_same_chords():
+    rows = section("主歌 1", ["小時候你牽我手", "走過長長巷口"]) + section("主歌 2", ["後來我們走遠了", "忘了巷口模樣"])
+    groups = groups_of(rows)
+    assert [g["type"] for g in groups] == ["lyric", "ref"]
+    assert groups[0]["label"] == "主歌 1·2"
+    assert [t["numbers"] for t in groups[0]["tracks"]] == [["1"], ["2"]]
+    assert groups[1]["master"] is groups[0]
+
+
+def test_identical_repeat_printed_once_with_times():
+    chorus = ["小手拉大手", "一起往前走"]
+    rows = section("副歌 1", chorus, kind="chorus") + section("副歌 2", chorus, kind="chorus")
+    groups = groups_of(rows)
+    assert groups[0]["label"] == "副歌 ×2" and len(groups[0]["tracks"]) == 1
+
+
+def test_different_chords_print_separately():
+    other = [{0: AM, 2: F, 4: C, 6: G}, {0: DM, 2: AM, 4: EM, 6: F}]
+    rows = section("主歌 1", ["小時候你牽我手", "走過長長巷口"]) + section("主歌 2", ["後來我們走遠了", "忘了巷口模樣"], other)
+    assert [g["type"] for g in groups_of(rows)] == ["lyric", "lyric"]
+
+
+def test_similarity_tolerance():
+    """每句 8 個和弦錯 1 個（相似度 0.875）仍算重複；4 個錯 1 個（0.75）就分開印。"""
+    eight = {i: ch for i, ch in enumerate([C, G, AM, EM, F, C, DM, G])}
+    eight_off = {**eight, 5: AM}
+    a = {"rows": [lyric_row("我愛你到天荒地老", eight, bars={0, 4})]}
+    b = {"rows": [lyric_row("我愛你到海枯石爛", eight_off, bars={0, 4})]}
+    assert sheet_pdf.same_chords(a, b, False)
+    four = {0: C, 2: G, 4: AM, 6: EM}
+    c = {"rows": [lyric_row("我愛你到天荒地老", four, bars={0, 4})]}
+    d = {"rows": [lyric_row("我愛你到天荒地老", {**four, 6: F}, bars={0, 4})]}
+    assert not sheet_pdf.same_chords(c, d, False)
+    assert not sheet_pdf.same_chords(c, {"rows": c["rows"] * 2}, False)      # 句數不同
+
+
+def test_merged_lines_start_under_their_chord():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    one = sheet_pdf.row_cells(lyric_row("小時候你牽我手", VERSE_CHORDS[0], bars={0, 4}), False)
+    two = sheet_pdf.row_cells(lyric_row("後來我們長大後走遠", {0: C, 3: G, 5: AM, 8: EM}, bars={0, 5}), False)
+    lines = sheet_pdf.layout_merged([one, two], font, 250)
+    assert len(lines) == 1
+    columns = lines[0]
+    assert [c["chord"] for c in columns] == ["C", "G", "Am", "Em"]
+    assert ["".join(cell["c"] for cell in c["texts"][1]) for c in columns] == ["後來我", "們長", "大後走", "遠"]
+    for left, right in zip(columns, columns[1:]):
+        assert right["x"] == pytest.approx(left["x"] + left["w"])
+
+
+def long_song():
+    """約 60 句的完整歌曲：主歌、導歌、副歌各重複，副歌歌詞完全一樣。"""
+    verse1 = ["小時候你牽著我的手走過", "那條長長的巷口", "風吹過屋簷下的鈴鐺", "叮噹叮噹響個不停"] * 2
+    verse2 = ["後來我們各自走得很遠", "忘了巷口的模樣", "偶爾想起那年的夏天", "蟬聲吵得睡不著"] * 2
+    pre1, pre2 = ["一年又一年", "我們慢慢長大"] * 2, ["一天又一天", "我們越走越遠"] * 2
+    chorus = ["小手拉大手", "一起往前走", "不管風多大雨多大", "都不放開手"] * 2
+    bridge = ["如果時間能夠倒流", "我想回到那個路口", "再牽一次你的手", "再聽你說一次"]
+    pre_chords = [{0: F, 2: G, 4: EM, 5: AM}, {0: DM, 2: G, 4: C, 5: G}]
+    rows = [sheet(0)["rows"][0]]
+    rows += section("主歌 1", verse1) + section("導歌 1", pre1, pre_chords, "pre") + section("副歌 1", chorus, kind="chorus")
+    rows += section("主歌 2", verse2) + section("導歌 2", pre2, pre_chords, "pre") + section("副歌 2", chorus, kind="chorus")
+    rows += section("橋段 1", bridge, [{0: AM, 3: EM, 5: F}], "bridge")
+    rows += section("副歌 3", chorus, kind="chorus") + section("副歌 4", chorus, kind="chorus")
+    return dict(sheet(0), rows=rows)
+
+
+def test_long_song_fits_in_four_pages(tmp_path):
+    out = sheet_pdf.build_pdf(long_song(), str(tmp_path / "long.pdf"))
+    all_pages = pages(out)
+    assert len(all_pages) <= 4
+    text = "".join(p.extract_text() for p in all_pages).replace("\n", "").replace(" ", "")
+    assert "小時候你牽著我的手走過" in text and "後來我們各自走得很遠" in text      # 兩段主歌的歌詞都在
+    assert text.count("副歌×4") == 4                # 副歌只印一次（標籤 1 次＋另外 3 次的「重複」提示）
+    assert "唱標2的歌詞" in text
 
 
 def test_footer_has_page_numbers(tmp_path):
