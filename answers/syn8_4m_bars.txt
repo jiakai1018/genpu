@@ -1,0 +1,3 @@
+# 4 接 4m（調外和弦不能被刪掉）
+bpm=120 offset=0 beats_per_bar=4
+| C | G | Am | F | Fm | C | C | G | Am | F | Fm | C |

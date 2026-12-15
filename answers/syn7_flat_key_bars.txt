@@ -1,0 +1,3 @@
+# 降記號調（F 調）
+bpm=120 offset=0 beats_per_bar=4
+| F | Bb | C | Dm | F | Bb | C | Dm |

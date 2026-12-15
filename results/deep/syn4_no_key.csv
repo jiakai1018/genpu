@@ -1,0 +1,10 @@
+song_id,start,end,chord,key
+syn4_no_key,0.02,2.00,Cm,D minor
+syn4_no_key,2.00,3.99,Dm,D minor
+syn4_no_key,3.99,5.99,Em,D minor
+syn4_no_key,5.99,7.99,Dm,D minor
+syn4_no_key,7.99,9.98,Cm,D minor
+syn4_no_key,9.98,12.00,Dm,D minor
+syn4_no_key,12.00,13.98,Em,D minor
+syn4_no_key,13.98,16.28,Dm,D minor
+syn4_no_key,16.28,17.02,N,D minor

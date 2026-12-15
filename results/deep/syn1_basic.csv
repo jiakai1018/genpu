@@ -1,0 +1,10 @@
+song_id,start,end,chord,key
+syn1_basic,0.02,2.00,C,C major
+syn1_basic,2.00,3.99,G,C major
+syn1_basic,3.99,5.97,Am,C major
+syn1_basic,5.97,8.01,F,C major
+syn1_basic,8.01,9.98,C,C major
+syn1_basic,9.98,11.98,G,C major
+syn1_basic,11.98,14.00,Am,C major
+syn1_basic,14.00,16.37,F,C major
+syn1_basic,16.37,17.02,N,C major

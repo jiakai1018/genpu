@@ -1,0 +1,3 @@
+# 根音下行（卡農式）
+bpm=120 offset=0 beats_per_bar=4
+| C | G/B | Am | Em | F | C/E | Dm | G | C | G/B | Am | Em | F | C/E | Dm | G |

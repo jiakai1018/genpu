@@ -1,0 +1,9 @@
+song_id,start,end,chord,key
+syn3_minor,0.02,2.00,Am,A minor
+syn3_minor,2.00,4.02,Dm,A minor
+syn3_minor,4.02,5.99,E,A minor
+syn3_minor,5.99,10.01,Am,A minor
+syn3_minor,10.01,12.00,Dm,A minor
+syn3_minor,12.00,13.98,E,A minor
+syn3_minor,13.98,16.35,Am,A minor
+syn3_minor,16.35,17.02,N,A minor

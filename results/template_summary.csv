@@ -1,0 +1,11 @@
+﻿名稱,三和弦正確,根音正確,含轉位正確,正確調性,程式調性,調性,主要錯誤
+syn1_basic,80%,80%,80%,C major,C major,✓,C → Em 2s；G → Bm 1s
+syn2_em_start,81%,81%,81%,G major,G major,✓,Em → C 2s；D → N 0s
+syn3_minor,91%,91%,91%,A minor,A minor,✓,Am → E 1s；Am → N 0s
+syn4_no_key,93%,93%,93%,（不計）,D minor,—,Dm → N 0s；Dm → Cm 0s
+syn5_seventh,69%,69%,69%,C major,C major,✓,Am → Em 2s；G → Bm 1s
+syn6_slash,81%,81%,48%,G major,G major,✓,G/B → Bm 1s；C/E → Em 1s
+syn7_flat_key,90%,90%,90%,F major,F major,✓,A# → F 1s；Dm → N 0s
+syn8_4m,78%,95%,78%,C major,C major,✓,Fm → F 4s；C → N 0s
+syn9_root_down,70%,70%,70%,C major,C major,✓,G/B → Bm 4s；C/E → Em 4s
+合計（依時間加權）,80.2%,,,,,8/8,

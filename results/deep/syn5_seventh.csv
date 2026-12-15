@@ -1,0 +1,10 @@
+song_id,start,end,chord,key
+syn5_seventh,0.02,2.00,Cmaj7,C major
+syn5_seventh,2.00,3.99,Am7,C major
+syn5_seventh,3.99,6.01,Dm7,C major
+syn5_seventh,6.01,7.99,G,C major
+syn5_seventh,7.99,10.03,Cmaj7,C major
+syn5_seventh,10.03,11.98,Am7,C major
+syn5_seventh,11.98,14.00,Dm7,C major
+syn5_seventh,14.00,16.23,G7,C major
+syn5_seventh,16.23,17.02,N,C major

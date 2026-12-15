@@ -14,3 +14,6 @@ design-system/
 
 colab/sample_data/*
 !colab/sample_data/README.md
+
+# 和弦測試：合成音檔由 make_test_set.py 產生，不進 repo；真實歌曲音檔有著作權
+test_audio/

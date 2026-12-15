@@ -1,0 +1,3 @@
+# 轉位和弦
+bpm=120 offset=0 beats_per_bar=4
+| G | G/B | C | C/E | G | G/B | C | C/E |

@@ -1,0 +1,13 @@
+song_id,start,end,chord,key
+syn8_4m,0.02,2.02,C,C major
+syn8_4m,2.02,3.99,G,C major
+syn8_4m,3.99,5.97,Am,C major
+syn8_4m,5.97,8.03,F,C major
+syn8_4m,8.03,9.98,Fm,C major
+syn8_4m,9.98,14.00,C,C major
+syn8_4m,14.00,16.00,G,C major
+syn8_4m,16.00,18.00,Am,C major
+syn8_4m,18.00,20.06,F,C major
+syn8_4m,20.06,22.01,Fm,C major
+syn8_4m,22.01,24.29,C,C major
+syn8_4m,24.29,25.01,N,C major

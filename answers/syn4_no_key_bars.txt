@@ -1,0 +1,3 @@
+# 無明確調性（不計調性）
+bpm=120 offset=0 beats_per_bar=4
+| Cm | Dm | Em | Dm | Cm | Dm | Em | Dm |

@@ -1,0 +1,10 @@
+song_id,start,end,chord,key
+syn7_flat_key,0.02,2.00,F,F major
+syn7_flat_key,2.00,3.99,Bb,F major
+syn7_flat_key,3.99,6.01,C,F major
+syn7_flat_key,6.01,7.99,Dm,F major
+syn7_flat_key,7.99,10.01,F,F major
+syn7_flat_key,10.01,11.98,Bb,F major
+syn7_flat_key,11.98,14.00,C,F major
+syn7_flat_key,14.00,16.35,Dm,F major
+syn7_flat_key,16.35,17.02,N,F major

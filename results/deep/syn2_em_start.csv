@@ -1,0 +1,10 @@
+song_id,start,end,chord,key
+syn2_em_start,0.02,2.00,Em,E minor
+syn2_em_start,2.00,4.04,C,E minor
+syn2_em_start,4.04,6.01,G,E minor
+syn2_em_start,6.01,7.99,D,E minor
+syn2_em_start,7.99,10.03,Em,E minor
+syn2_em_start,10.03,12.00,C,E minor
+syn2_em_start,12.00,13.98,G,E minor
+syn2_em_start,13.98,16.25,D,E minor
+syn2_em_start,16.25,17.02,N,E minor

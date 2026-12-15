@@ -1,0 +1,18 @@
+song_id,start,end,chord,key
+syn9_root_down,0.02,2.02,C,C major
+syn9_root_down,2.02,3.99,G/B,C major
+syn9_root_down,3.99,6.01,Am,C major
+syn9_root_down,6.01,8.01,Em,C major
+syn9_root_down,8.01,10.01,F,C major
+syn9_root_down,10.01,12.03,C/E,C major
+syn9_root_down,12.03,14.00,Dm,C major
+syn9_root_down,14.00,15.98,G,C major
+syn9_root_down,15.98,18.02,C,C major
+syn9_root_down,18.02,19.99,G/B,C major
+syn9_root_down,19.99,22.01,Am,C major
+syn9_root_down,22.01,24.01,Em,C major
+syn9_root_down,24.01,26.01,F,C major
+syn9_root_down,26.01,28.00,C/E,C major
+syn9_root_down,28.00,29.98,Dm,C major
+syn9_root_down,29.98,32.21,G,C major
+syn9_root_down,32.21,33.02,N,C major

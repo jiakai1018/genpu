@@ -1,0 +1,3 @@
+# 小調（含和聲小調的 V）
+bpm=120 offset=0 beats_per_bar=4
+| Am | Dm | E | Am | Am | Dm | E | Am |
