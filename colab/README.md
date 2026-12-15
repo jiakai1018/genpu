@@ -57,7 +57,7 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 - **（選用）Gradio 臨時連結**：筆記本最後的選用格用 Gradio（Python）`share=True` 開一個臨時 HTTPS 網址，手機瀏覽器可開。連結約 72 小時失效；**任何拿到連結的人都能看到譜與你的音檔，請勿分享。** 這一格才需要 `pip install gradio`，核心流程不需要。手機上能否順利開啟與播放、Gradio 對 `.html` 檔案路由的行為：未驗證。
 
 ### PDF 的字型
-reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-arphic-uming`、`fonts-wqy-microhei`；`sheet_pdf.py` 依序找這些字型，再找 macOS／Windows 的中文字型，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。這兩個 apt 套件在 Colab 的實際路徑與字形：未驗證（本機只用 macOS Songti 繁體驗證過版面）。
+reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-wqy-microhei`（文泉驛微米黑，黑體，和網頁譜面一樣是無襯線字）、`fonts-liberation`（英文字母、數字與和弦名稱用的 Liberation Sans）、`fonts-arphic-uming`（明體，只當備案）。`sheet_pdf.py` 中文先找文泉驛微米黑，再找 macOS／Windows 的黑體，明體排在後面，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）；英文與和弦另找 Liberation Sans／Arial／DejaVu Sans（matplotlib 內附），中英混排時逐段換字型。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。本機用 Debian 套件裡同一份 `wqy-microhei.ttc` 與 Liberation Sans 驗證過版面；Colab 上的實際路徑與字形：未驗證（先前 Colab 實測已確認 `fonts-arphic-uming` 裝在預期路徑）。
 
 ## 打包
 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL 授權，會被內嵌進輸出的 HTML 頁面）。後三者是非 Python 資產。
@@ -72,5 +72,5 @@ reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`f
 - [ ] 內嵌 iframe 顯示
 - [ ] pip 套件組合（stable-ts 與 openai-whisper）
 - [ ] 手機看譜（PDF 在手機雲端硬碟 App 開啟、Gradio 臨時連結、HTML 下載後在手機開啟）
-- [ ] Colab 上 PDF 的中文字型（`fonts-arphic-uming`／`fonts-wqy-microhei` 的路徑與字形）
+- [ ] Colab 上 PDF 的字型（`fonts-wqy-microhei`、`fonts-liberation` 的路徑與字形）
 - [ ] 修正後的歌詞對齊（original_split）在 Colab 上的實際效果

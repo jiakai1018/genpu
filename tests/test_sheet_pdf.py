@@ -105,6 +105,29 @@ def test_estimate_bpm():
     assert sheet_pdf.estimate_bpm([]) is None
 
 
+def test_latin_text_uses_latin_face():
+    """「C major」「BPM 129」整段用英文字型，不會被中文字型撐開。"""
+    parts = sheet_pdf.runs("調性 C major　BPM 129", "CJK")
+    assert parts[0] == ("CJK", "調性", False)
+    assert parts[1][0] == sheet_pdf.LATIN_FONT and parts[1][1] == " C major"
+    assert parts[3][1] == "BPM 129"
+    assert all(face == sheet_pdf.LATIN_BOLD for face, _, _ in sheet_pdf.runs("F#m7-5", "CJK", bold=True))
+
+
+def test_sans_font_preferred():
+    """Colab 的 fonts-wqy-microhei（黑體）排第一，fonts-arphic-uming（明體）只當備案。"""
+    paths = [path for path, _ in sheet_pdf.FONT_CANDIDATES]
+    assert "wqy-microhei" in paths[0]
+    assert paths.index("/usr/share/fonts/truetype/arphic/uming.ttc") > paths.index("/System/Library/Fonts/STHeiti Medium.ttc")
+    assert "fonts-wqy-microhei" in sheet_pdf.NO_FONT_MESSAGE
+
+
+def test_type_sizes_readable_on_phone():
+    assert sheet_pdf.LYRIC_SIZE >= 16
+    assert 12 <= sheet_pdf.CHORD_SIZE < sheet_pdf.LYRIC_SIZE
+    assert sheet_pdf.TITLE_SIZE >= 20
+
+
 def test_palette_is_single_source():
     source = open(sheet_pdf.__file__, encoding="utf-8").read()
     import re
