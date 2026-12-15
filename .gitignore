@@ -2,4 +2,12 @@ data/
 site_build/
 __pycache__/
 *.pyc
+
 .ipynb_checkpoints/
+
+# AI 輔助檔案（Claude Code、superpowers 設計文件與計畫、ui-ux-pro-max 產出）
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+docs/superpowers/
+design-system/
