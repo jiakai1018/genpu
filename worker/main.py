@@ -10,13 +10,14 @@ import traceback
 from pathlib import Path
 
 from worker.runner import run_job
+from worker.watchdog import run_with_watchdog
 
 MAX_BACKOFF_S = 60
 HEALTHY_S = 30
 
 
 def serve(store, data_dir, wake, sweep_s=60, stop=None):
-    """領工作 → 執行 → 再領；沒工作就等 wake 或 sweep_s 秒（Realtime 斷線時靠這個補掃）。"""
+    """領工作 → 執行（有逐工作逾時保護，見 watchdog.py）→ 再領；沒工作就等 wake 或 sweep_s 秒（Realtime 斷線時靠這個補掃）。"""
     while stop is None or not stop.is_set():
         try:
             job = store.claim()
@@ -25,7 +26,7 @@ def serve(store, data_dir, wake, sweep_s=60, stop=None):
             job = None
         if job:
             try:
-                run_job(job, store, data_dir)
+                run_with_watchdog(lambda j, st, d: run_job(j, st, d), job, store, data_dir)
             except Exception:
                 traceback.print_exc()
             continue
