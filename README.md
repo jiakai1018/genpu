@@ -6,6 +6,38 @@
 
 ---
 
+## 手機版與幫手主機
+
+多人版：受邀的朋友在手機（可加入主畫面的 PWA）登入、查譜，並貼 YouTube 連結新增歌曲，由家裡的 Windows 主機自動轉譜。下方的 Gradio 網站與加密靜態網站屬於舊版（legacy），新舊網站並行。
+
+**架構**
+- `supabase/`：帳號、曲庫、工作佇列、私人音檔；規則（RLS、額度、邀請名單）都在 Postgres（migrations 0001～0007，RPC：`submit_song`、`claim_job`、`request_job`）。
+- `worker/`：家裡主機的幫手程式，主動訂閱 Realtime 並每 60 秒補掃，執行 `pipeline.py` 的現有流程；主機不開任何對外入口。
+- `web/`：Vite + React PWA，部署到 Vercel；譜面用 `web/public/sheet.html`（由 `sheet_builder.py --runtime` 產生）以 iframe 嵌入。
+- `migrate_to_supabase.py`：把既有曲目搬進 Supabase。
+- 已拿掉注音／拼音與使用者自訂的歌詞時間調整。
+
+**本機開發**
+```bash
+supabase start                      # 本機 Supabase（需要 Docker）
+cd web && cp .env.example .env.local   # 填入 VITE_SUPABASE_URL、VITE_SUPABASE_ANON_KEY（只用 anon key）
+npm install && npm run dev
+```
+幫手程式需要環境變數 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`（service role key 不可提交或放進前端），以 `python -m worker.main` 執行。
+
+**測試**
+```bash
+supabase test db                    # pgTAP
+python3 -m pytest                   # Python
+cd web && npx vitest run            # 前端
+```
+
+**部署**：Supabase 設定、Vercel、Windows 排程、Colab 搬移與真機驗證清單見 [docs/windows-worker.md](docs/windows-worker.md)。
+
+---
+
+以下為舊版（Gradio ／加密靜態網站）說明。
+
 ## 為什麼做這個
 
 吉他社的同學想彈新歌、冷門歌或翻唱版本時，常常遇到：
@@ -49,7 +81,7 @@
 
 | 檔案 | 用途 |
 | --- | --- |
-| `app.py` | 網站主程式（Gradio）：歌曲庫、看譜、新增歌曲、重新辨識、歌詞修正 |
+| `app.py` | （舊版）網站主程式（Gradio）：歌曲庫、看譜、新增歌曲、重新辨識、歌詞修正 |
 | `library.py` | 歌曲清單與檔案管理 |
 | `lyrics_processor.py` | 分軌、歌詞辨識與對齊、簡轉繁 |
 | `lyrics_fetcher.py` | 從 LRCLIB 取得歌詞（網路爬蟲，使用公開 API） |
@@ -60,7 +92,6 @@
 | `sheet_builder.py` | 產生和弦譜網頁的資料 |
 | `sheet_template.html` | 和弦譜網頁版型（播放同步、轉調、和聲上色、手機播放畫面） |
 | `ruby.py` | 注音與拼音 |
-| `app_icons.py` | App 圖示與「加入主畫面」設定 |
 | `export_static.py` | 匯出加密的靜態網站並推到 GitHub |
 | `vendor/soundtouch.js` | SoundTouchJS，瀏覽器端變調不變速 |
 | `site/` | 匯出的靜態網站（每一頁都已加密） |
@@ -104,9 +135,10 @@ python app.py
 
 ## 版權與使用規範
 
-- **不提供 YouTube 下載**：YouTube 服務條款禁止下載影音，系統只使用官方內嵌播放器播放。辨識和弦用的音檔由使用者上傳自己合法取得的檔案（例如 iTunes 購買、自己錄製）。
+- **音檔**：家裡主機為了分析，可能暫時抓取 YouTube 音訊；分析完只保留一份壓縮的 m4a，存在 Supabase 私人儲存空間，僅供受邀且已登入的使用者在站內播放（變調功能用），不公開、無下載按鈕，也不會進入離線版或 service worker 快取。
+- 舊版（Gradio／靜態網站）不含音檔，只用 YouTube 官方內嵌播放器。
 - **歌詞與音樂著作權屬原作者**。歌詞來自 LRCLIB 社群資料庫。
-- **私人使用**：靜態網站不含音檔，每一頁都以密碼加密（AES-256-GCM，金鑰由密碼經 PBKDF2 推導），並設定不讓搜尋引擎收錄，只供自己與朋友練習交流。
+- **私人使用**：新站只限邀請；舊靜態網站每一頁以密碼加密（AES-256-GCM，金鑰由密碼經 PBKDF2 推導）；`robots.txt` 不讓搜尋引擎收錄，只供自己與朋友練習交流。
 - 和弦、歌詞、段落皆為程式自動辨識，可能有錯。
 
 ## 使用的開源軟體
