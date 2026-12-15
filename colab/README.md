@@ -3,6 +3,10 @@
 輸入一首歌的音檔，自動產生「歌詞＋和弦＋時間」的吉他譜，播放時跟著捲動。
 本資料夾是課程繳交的可執行 Python 原型，只在 Google Colab 執行，不需要任何金鑰、資料庫或自己的伺服器。
 
+## 建議的繳交方式
+建議使用 `MODE = "zip"`：先執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`（只含 Python 模組與頁面資產），在筆記本上傳。
+`MODE = "git"` 會 clone 整個儲存庫，其中包含 `web/`、`supabase/` 等非 Python 內容，不符合只繳 Python 的要求。
+
 ## 開啟方式
 1. 在 GitHub 開啟 `colab/genpu_colab.ipynb`，或直接用這個連結：
    `https://colab.research.google.com/github/<GITHUB_URL 的帳號與儲存庫>/blob/main/colab/genpu_colab.ipynb`
@@ -33,10 +37,12 @@ Demucs 分離人聲 → LRCLIB 找歌詞（或使用你貼上的歌詞）→ sta
 YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 
 ## 輸出
-- 筆記本內嵌的譜面頁（自成一體的單一 HTML，含音檔與播放器；用 YouTube 內嵌播放時需要網路）
+- 筆記本內嵌的譜面頁（單一 HTML，音檔以 base64 內嵌；YouTube 模式的播放需要網路；其他情況能否完全離線：未驗證）
 - `MyDrive/genpu_colab/output/<編號>.html`（並自動觸發下載）
 - 純文字預覽（印在筆記本）
 - `MyDrive/genpu_colab/data/final/<編號>.csv`：song_id, line_no, start, end, lyric, chords, chord_starts, key
+
+**著作權與分享：輸出的 HTML 內含你的音檔，只供你自己展示與測試，不可分享或公開發布；請只處理你有權使用的音檔。**
 
 ## 預計耗時
 3 分鐘歌曲在 T4 上的耗時：**尚未量測**。
@@ -49,4 +55,10 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 
 ## 驗證狀態
 已驗證：筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`、`python app.py --song` 路徑未改動。
-尚未驗證：實際在 Colab 端到端執行、T4 速度、Colab 上的 YouTube 下載、內嵌 iframe 的顯示。
+
+## 已知未驗證
+- [ ] 實際在 Colab 端到端執行
+- [ ] T4 速度
+- [ ] 在 Colab 下載 YouTube
+- [ ] 內嵌 iframe 顯示
+- [ ] pip 套件組合（stable-ts 與 openai-whisper）
