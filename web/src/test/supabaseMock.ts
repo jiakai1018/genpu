@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-/** 測試用的假 Supabase client：只模擬 auth 與 profiles 查詢。 */
+/** 測試用的假 Supabase client：模擬 auth、profiles 查詢、rpc 與 Realtime 頻道。 */
 export const supabase = {
   auth: {
     getSession: vi.fn(),
@@ -10,6 +10,9 @@ export const supabase = {
     signOut: vi.fn(),
   },
   from: vi.fn(),
+  rpc: vi.fn(),
+  channel: vi.fn(),
+  removeChannel: vi.fn(),
 }
 
 export type Who = 'anon' | 'user' | 'admin'

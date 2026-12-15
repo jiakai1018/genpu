@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { AuthProvider, captureAuthError, useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
 import { FavoritesProvider } from './lib/favorites'
+import AddSong from './pages/AddSong'
 import Favorites from './pages/Favorites'
 import Library from './pages/Library'
 import Login from './pages/Login'
@@ -70,7 +71,7 @@ export function AppRoutes() {
         <Route element={<Shell />}>
           <Route index element={<Library />} />
           <Route path="favorites" element={<Favorites />} />
-          <Route path="add" element={<Soon title="新增歌曲" />} />
+          <Route path="add" element={<AddSong />} />
           <Route path="admin" element={<AdminOnly />} />
           <Route path="s/:songId" element={<Soon title="譜面" />} />
         </Route>

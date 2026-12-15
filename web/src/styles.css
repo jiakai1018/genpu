@@ -104,3 +104,34 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   display: flex; justify-content: center; pointer-events: none;
 }
 .toast { margin: 0; padding: 12px 16px; background: var(--ink); color: var(--bg); border-radius: 8px; }
+
+/* 新增歌曲與排隊狀態 */
+.add-song form { display: flex; flex-direction: column; gap: 8px; max-width: 480px; }
+.add-song label { font-weight: 600; margin-top: 8px; }
+.add-song input {
+  min-height: 44px; padding: 0 12px; font: inherit; color: var(--ink); background: var(--soft);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.add-song input[aria-invalid='true'] { border-color: var(--out); }
+.add-song button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  font: inherit; border-radius: 8px; cursor: pointer; border: 1px solid var(--line);
+}
+.add-song button:active { opacity: .7; }
+.add-song button:disabled { opacity: .6; }
+.add-song .primary { background: var(--accent); color: var(--bg); border-color: var(--accent); margin-top: 8px; }
+.add-song .secondary, .add-song .retry { background: var(--soft); color: var(--ink); }
+.add-song .success { margin: 0 0 8px; color: var(--accent-ink); }
+.job-list ul { list-style: none; margin: 0; padding: 0; }
+.job-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.job-title { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.badge, .badge-failed-box { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
+.badge-done { color: var(--accent-ink); }
+.badge-failed { color: var(--out); font-weight: 600; }
+.job-error { color: var(--out); overflow-wrap: anywhere; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
