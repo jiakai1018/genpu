@@ -1,7 +1,7 @@
 -- submit_song 測試（pgTAP）
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a@example.com'),
@@ -108,6 +108,18 @@ select public.test_as('aaaaaaaa-0000-0000-0000-000000000001');
 select is((public.submit_song('RACEraceRAC')->>'result') || (select count(*)::text from public.songs where youtube_id = 'RACEraceRAC')
           || (select count(*)::text from public.jobs j join public.songs s on s.id = j.song_id where s.youtube_id = 'RACEraceRAC'),
           'exists10', '衝突後 exists，仍 1 首歌 0 個新工作');
+
+-- 歌曲是 failed 但已有排隊中的工作（例如管理者剛要求重跑）：回 exists，不重複排工作
+reset role;
+insert into public.songs (id, youtube_id, title, status) values
+  ('00000000-0000-0000-0000-0000000000f1', 'PENDpendPEN', 'x', 'failed');
+insert into public.jobs (song_id, kind, status) values
+  ('00000000-0000-0000-0000-0000000000f1', 'reprocess', 'queued');
+select public.test_as('cccccccc-0000-0000-0000-000000000003');
+select is((public.submit_song('PENDpendPEN')->>'result'), 'exists', 'failed 但有待處理工作 -> exists');
+reset role;
+select is((select count(*)::int from public.jobs where song_id = '00000000-0000-0000-0000-0000000000f1'), 1,
+          '不新增重複工作');
 
 select * from finish();
 rollback;

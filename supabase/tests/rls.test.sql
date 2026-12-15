@@ -1,7 +1,7 @@
 -- RLS 權限測試（pgTAP）：以 set local role 搭配 request.jwt.claims 模擬各種角色
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 -- 測試資料（以 postgres 身分建立）
 insert into auth.users (id, email) values
@@ -73,6 +73,10 @@ select lives_ok(
   $$insert into public.reports (song_id, user_id, type)
     values ('dddddddd-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'timing')$$,
   'A 能新增自己的 reports');
+select throws_ok(
+  $$insert into public.reports (song_id, user_id, type, status)
+    values ('dddddddd-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'timing', 'resolved')$$,
+  '42501', null, 'A 不能新增已解決的 reports');
 select is((select count(*)::int from public.reports), 1, 'A 讀不到別人的 reports');
 
 select is((select count(*)::int from public.invites), 0, 'A 讀不到 invites');
@@ -98,9 +102,12 @@ select throws_ok(
 select set_config('request.jwt.claims',
   '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
 
-select lives_ok(
+select throws_ok(
   $$insert into public.jobs (song_id, kind) values ('dddddddd-0000-0000-0000-000000000001', 'rechord')$$,
-  '管理者能 insert jobs');
+  '42501', null, '管理者也不能直接 insert jobs');
+select ok(
+  public.request_job('dddddddd-0000-0000-0000-000000000001', 'reprocess') is not null,
+  '管理者透過 request_job 排工作');
 select lives_ok(
   $$update public.songs set youtube_id = 'abcdefghijk', yt_offset = 1.5, title = '新名', artist = '新歌手'$$,
   '管理者能 update songs 的指定欄位');

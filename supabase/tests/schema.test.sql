@@ -1,7 +1,7 @@
 -- 資料表結構測試（pgTAP）
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(18);
 
 select has_table('public', t, t || ' 表存在')
 from unnest(array['profiles','invites','songs','jobs','favorites','reports']) as t;
@@ -31,6 +31,12 @@ select is(
 );
 select has_enum('public', 'job_kind', 'job_kind enum 存在');
 select has_enum('public', 'song_status', 'song_status enum 存在');
+
+-- 外鍵：PostgREST 的 favorites→songs、reports→songs 內嵌需要這些 FK
+select fk_ok('public', 'favorites', 'song_id', 'public', 'songs', 'id', 'favorites.song_id → songs.id');
+select fk_ok('public', 'favorites', 'user_id', 'auth', 'users', 'id', 'favorites.user_id → auth.users.id');
+select fk_ok('public', 'reports', 'song_id', 'public', 'songs', 'id', 'reports.song_id → songs.id');
+select fk_ok('public', 'reports', 'user_id', 'auth', 'users', 'id', 'reports.user_id → auth.users.id');
 
 select * from finish();
 rollback;
