@@ -91,25 +91,79 @@ def test_oom_evicts_cached_model_and_retries_small(fake_torch, monkeypatch):
     assert fake_torch == [True]
 
 
-def test_align_fallback_chain(capsys):
+FP32 = {"fp16": False}
+
+
+class RealLikeAlign:
+    """模仿 stable-ts 2.19.1：簽名只有 original_split 與 **options，fp16 在內部才丟 TypeError。"""
+    def __init__(self):
+        self.calls = []
+
+    def align(self, audio, text, language=None, *, original_split=False, **options):
+        self.calls.append(dict(language=language, original_split=original_split, **options))
+        if options:
+            raise TypeError(f"got unexpected keyword argument(s): {', '.join(options)}")
+        return "result"
+
+
+def test_align_named_original_split_without_fp16():
     import lyrics_processor as lp
+    m = RealLikeAlign()
+    assert lp.align_with_fallbacks(m, "v", "t", FP32) == "result"
+    assert m.calls == [{"language": "zh", "original_split": True}]
 
-    class Strict:
-        def __init__(self, reject):
-            self.reject, self.calls = reject, []
 
-        def align(self, path, text, **kw):
-            self.calls.append(sorted(kw))
-            if any(k in self.reject for k in kw):
-                raise TypeError("unexpected kwarg")
+def test_align_accepting_both_gets_both():
+    import lyrics_processor as lp
+    seen = {}
+
+    class Both:
+        def align(self, audio, text, language=None, original_split=False, fp16=True):
+            seen.update(language=language, original_split=original_split, fp16=fp16)
             return "result"
 
-    fp32 = {"fp16": False}
-    m = Strict({"original_split"})
-    assert lp.align_with_fallbacks(m, "v", "t", fp32) == "result"
-    assert m.calls[-1] == ["fp16", "language"]
+    assert lp.align_with_fallbacks(Both(), "v", "t", FP32) == "result"
+    assert seen == {"language": "zh", "original_split": True, "fp16": False}
 
-    m = Strict({"original_split", "fp16"})
-    assert lp.align_with_fallbacks(m, "v", "t", fp32) == "result"
-    assert m.calls[-1] == ["language"] and len(m.calls) == 3
-    assert "fp16" in capsys.readouterr().out
+
+def test_align_accepting_neither():
+    import lyrics_processor as lp
+    seen = []
+
+    class Neither:
+        def align(self, audio, text, language=None):
+            seen.append(language)
+            return "result"
+
+    assert lp.align_with_fallbacks(Neither(), "v", "t", FP32) == "result"
+    assert seen == ["zh"]
+
+
+def test_align_message_fallback_drops_only_named_option(capsys):
+    import lyrics_processor as lp
+
+    class Kw:
+        def __init__(self):
+            self.calls = []
+
+        def align(self, audio, text, **kw):
+            self.calls.append(sorted(kw))
+            if "original_split" in kw:
+                raise TypeError("align() got an unexpected keyword argument 'original_split'")
+            return "result"
+
+    m = Kw()
+    assert lp.align_with_fallbacks(m, "v", "t", FP32) == "result"
+    assert m.calls == [["language", "original_split"], ["language"]]
+
+
+def test_align_unrelated_type_error_is_not_swallowed(capsys):
+    import lyrics_processor as lp
+
+    class Broken:
+        def align(self, audio, text, language=None, original_split=False):
+            raise TypeError("unsupported operand type(s) for +: 'int' and 'NoneType'")
+
+    with pytest.raises(TypeError, match="unsupported operand"):
+        lp.align_with_fallbacks(Broken(), "v", "t", FP32)
+    assert "unsupported operand" in capsys.readouterr().out

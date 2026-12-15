@@ -152,20 +152,46 @@ def evict_model(model_size):
     _MODELS.pop(model_size, None)
 
 
+def _align_kwargs(align, fp32):
+    """依 align 的簽名決定要帶哪些參數，不靠 try/except 亂猜。
+    - original_split：簽名有這個名字（或有 **kwargs）才帶；它讓對齊後的行照原歌詞斷句。
+    - fp16：只有簽名「明確列出」才帶。stable-ts 2.19.1 的 align 只有 **options，fp16 會在內部被
+      AllOptions 當成多餘參數丟 TypeError，所以不能因為有 **kwargs 就帶。
+    簽名讀不到時：先不帶 fp16、保留 original_split。"""
+    import inspect
+    options = {"language": "zh"}
+    try:
+        params = inspect.signature(align).parameters
+    except (TypeError, ValueError):
+        options["original_split"] = True
+        return options
+    has_var = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    if "original_split" in params or has_var:
+        options["original_split"] = True
+    if "fp16" in params:
+        options.update(fp32)
+    return options
+
+
 def align_with_fallbacks(model, vocals_path, text, fp32):
-    """stable-ts 的 align；不同版本接受的參數不同，依序退讓並記錄用了哪一種。
-    1. original_split + fp16　2. 只有 fp16（舊版沒有 original_split）　3. 都不帶（最後手段）"""
-    try:
-        return model.align(vocals_path, text, language="zh", original_split=True, **fp32)
-    except TypeError:
-        pass
-    print("[對齊] align 不接受 original_split，改不帶它重試（保留 fp16=False）")
-    try:
-        return model.align(vocals_path, text, language="zh", **fp32)
-    except TypeError:
-        pass
-    print("[對齊] align 不接受 fp16，最後手段：不帶任何額外參數")
-    return model.align(vocals_path, text, language="zh")
+    """stable-ts 的 align。先用簽名挑參數（_align_kwargs）；若仍因「某個我們帶的選用參數」被拒絕
+    （TypeError 訊息點名該參數），只丟掉那個參數重試。其他原因的 TypeError 一律完整記錄後原樣拋出，
+    不當成簽名問題吞掉。
+    歷史問題：以前第一次呼叫帶 fp16 失敗，就誤以為是 original_split 不被接受而丟掉它，
+    結果歌詞沒有照原文斷句（Colab 實測 0/10 句對得上 LRCLIB）。"""
+    options = _align_kwargs(model.align, fp32)
+    while True:
+        try:
+            return model.align(vocals_path, text, **options)
+        except TypeError as error:
+            message = str(error)
+            culprits = [k for k in ("fp16", "original_split") if k in options and k in message]
+            if not culprits:
+                print(f"[對齊] align 發生 TypeError（不是參數簽名問題，不重試）：{message}")
+                raise
+            print(f"[對齊] align 不接受 {'、'.join(culprits)}，丟掉後重試：{message}")
+            for key in culprits:
+                del options[key]
 
 
 def load_model(model_size):
