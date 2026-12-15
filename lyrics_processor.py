@@ -147,6 +147,27 @@ _CONVERTER = None
 TAIWAN_FIXES = {"臺": "台", "纔": "才", "祕": "秘", "牀": "床", "爲": "為", "着": "著"}
 
 
+def evict_model(model_size):
+    """記憶體不足後把快取的模型丟掉，否則它的權重還佔著顯示卡，下次呼叫也會重用壞掉的狀態。"""
+    _MODELS.pop(model_size, None)
+
+
+def align_with_fallbacks(model, vocals_path, text, fp32):
+    """stable-ts 的 align；不同版本接受的參數不同，依序退讓並記錄用了哪一種。
+    1. original_split + fp16　2. 只有 fp16（舊版沒有 original_split）　3. 都不帶（最後手段）"""
+    try:
+        return model.align(vocals_path, text, language="zh", original_split=True, **fp32)
+    except TypeError:
+        pass
+    print("[對齊] align 不接受 original_split，改不帶它重試（保留 fp16=False）")
+    try:
+        return model.align(vocals_path, text, language="zh", **fp32)
+    except TypeError:
+        pass
+    print("[對齊] align 不接受 fp16，最後手段：不帶任何額外參數")
+    return model.align(vocals_path, text, language="zh")
+
+
 def load_model(model_size):
     if model_size not in _MODELS:
         try:
@@ -252,7 +273,8 @@ def clean_user_lyrics(text):
 
 def transcribe(vocals_path, model_size="medium", lyrics_lines=None):
     """載入模型並轉錄／對齊。medium 遇到顯示卡記憶體不足時退回 small（whisper_opts）。"""
-    return with_size_fallback(lambda size: _transcribe(vocals_path, size, lyrics_lines), model_size)
+    return with_size_fallback(lambda size: _transcribe(vocals_path, size, lyrics_lines), model_size,
+                              on_fallback=evict_model)
 
 
 def _transcribe(vocals_path, model_size, lyrics_lines):
@@ -262,10 +284,7 @@ def _transcribe(vocals_path, model_size, lyrics_lines):
         if kind != "stable":
             raise ImportError("貼歌詞重新對齊（F7）需要 stable-ts：pip install stable-ts")
         text = "\n".join(lyrics_lines)
-        try:
-            result = model.align(vocals_path, text, language="zh", original_split=True, **fp32)
-        except TypeError:
-            result = model.align(vocals_path, text, language="zh", **fp32)
+        result = align_with_fallbacks(model, vocals_path, text, fp32)
         lines = [split_characters(words) for words in words_from_result(result)]
         return [line for line in lines if line]
 

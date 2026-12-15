@@ -4,6 +4,7 @@
 （沒載入過 torch 就不可能發生 CUDA 記憶體不足）。測試時可以用
 monkeypatch.setitem(sys.modules, "torch", 假的物件) 注入假的 torch.cuda.OutOfMemoryError。
 """
+import gc
 import sys
 from typing import Callable, TypeVar
 
@@ -30,9 +31,11 @@ def _empty_cuda_cache():
         empty()
 
 
-def with_size_fallback(fn: Callable[[str], T], size: str) -> T:
+def with_size_fallback(fn: Callable[[str], T], size: str, on_fallback: Callable[[str], None] = None) -> T:
     """呼叫 fn(size)；size 是 medium 且顯示卡記憶體不足時，清空 CUDA 快取後改用 small 重跑。
-    其他錯誤原樣拋出。"""
+    其他錯誤原樣拋出。
+    on_fallback(失敗的 size) 會先被呼叫，讓呼叫端丟掉快取的模型；之後 gc.collect() 再清 CUDA 快取，
+    這樣失敗那個模型的權重才真的放得掉。"""
     try:
         return fn(size)
     except Exception as error:
@@ -40,6 +43,9 @@ def with_size_fallback(fn: Callable[[str], T], size: str) -> T:
         smaller = FALLBACK_SIZE.get(size)
         if oom is None or not isinstance(error, oom) or smaller is None:
             raise
+    if on_fallback is not None:
+        on_fallback(size)
+    gc.collect()
     _empty_cuda_cache()
     print(f"[Whisper] {size} 顯示卡記憶體不足，改用 {smaller}")
     return fn(smaller)
