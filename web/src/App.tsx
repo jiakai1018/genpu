@@ -11,6 +11,7 @@ import AddSong from './pages/AddSong'
 import Favorites from './pages/Favorites'
 import Library from './pages/Library'
 import Login from './pages/Login'
+import Sheet from './pages/Sheet'
 
 /** 占位頁：之後的任務會換成真正的頁面。 */
 function Soon({ title }: { title: string }) {
@@ -73,7 +74,7 @@ export function AppRoutes() {
           <Route path="favorites" element={<Favorites />} />
           <Route path="add" element={<AddSong />} />
           <Route path="admin" element={<AdminOnly />} />
-          <Route path="s/:songId" element={<Soon title="譜面" />} />
+          <Route path="s/:songId" element={<Sheet />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

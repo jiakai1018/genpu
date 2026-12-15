@@ -110,7 +110,7 @@ describe('BottomNav', () => {
 
   it('/s/abc 沒有 nav', async () => {
     renderAt('/s/abc', 'user')
-    await screen.findByText(/建置中/)
+    await screen.findByRole('button', { name: '返回' })
     expect(screen.queryByRole('navigation')).toBeNull()
   })
 
