@@ -65,7 +65,9 @@ ROW_PAD_BOTTOM = 4 * PX
 HEAD_GAP_TOP = 10 * PX
 HEAD_GAP_BOTTOM = 3 * PX
 DOT = "\u00b7"                     # 段次之間的間隔號「·」（中文字型多半沒有「・」）
-REPEAT_SIMILARITY = 0.85           # 每一句的和弦（含小節線）相似度都 ≥ 這個值，才算同一段的重複
+REPEAT_SIMILARITY = 0.85
+SHORT_LINE = 7                     # 不超過這麼多字的短句，同一段裡相鄰的可以併成一行
+JOIN_GAP = 1.5                     # 併在同一行的兩句之間空 1.5 個字           # 每一句的和弦（含小節線）相似度都 ≥ 這個值，才算同一段的重複
 TRACKING = 0.05                    # 歌詞字距 .05em
 MIN_CELL = 0.6                     # 每格至少 .6em
 CHORD_GAP = 6 * PX                 # 同一行兩個和弦之間至少空這麼多（網頁 spaceChords 的 6px）
@@ -296,6 +298,8 @@ def row_cells(row, flats):
 def cell_width(cell, font, lyric_size):
     """一格歌詞字的寬度：中文字寬＋.05em 字距、至少 .6em；英文字母照原本字寬（單字才不會被拆散）；空格子（只有和弦）佔 1em。"""
     c = cell["c"]
+    if cell.get("gap"):
+        return cell["gap"] * lyric_size
     if not c:
         return lyric_size
     if c.strip() and all(is_latin(ch) for ch in c):
@@ -365,6 +369,28 @@ def choose_break(placed, overflow, width, next_c=""):
     if next_c in NO_BREAK_BEFORE and cut > 1:
         cut -= 1                                  # 標點不放行首：連同前一個字一起換到下一行
     return cut
+
+
+def short_line(cells):
+    return 0 < sum(1 for cell in cells if cell["c"].strip()) <= SHORT_LINE
+
+
+def pack_lines(cell_lists, font, width, lyric_size=LYRIC_SIZE, chord_size=CHORD_SIZE):
+    """
+    同一段裡相鄰的短句（≤ SHORT_LINE 字）併成一行，中間空 JOIN_GAP 個字；
+    每句保留自己的和弦位置與小節線，和弦太擠時沿用 layout_lines 的補空隙規則，排得進一行才併。
+    cell_lists 裡的 None 代表這句不能併（例如合併段落裡疊了好幾行歌詞的句子）。回傳 [格子串 或 None, …]。
+    """
+    out = []
+    for cells in cell_lists:
+        last = out[-1] if out else None
+        if cells is not None and last is not None and short_line(cells) and last.get("short"):
+            joined = last["cells"] + [{"c": "", "chord": "", "bar": False, "soft": False, "gap": JOIN_GAP}] + cells
+            if len(layout_lines(joined, font, width, lyric_size, chord_size)) == 1:
+                last["cells"] = joined
+                continue
+        out.append({"cells": cells, "short": cells is not None and short_line(cells)})
+    return [item["cells"] for item in out]
 
 
 def inst_measures(row, flats):
@@ -823,17 +849,27 @@ def build_pdf(data, out_path, font_finder=None, page_size=PAGE_SIZE):
             blocks.append(head_block(group["label"], chorus, anchor=id(group)))
         tracks = group["tracks"]
         if len(tracks) == 1:
-            for row in group["rows"]:
-                lines = layout_lines(row_cells(row, flats), font, inner)
+            for cells in pack_lines([row_cells(row, flats) for row in group["rows"]], font, inner):
+                lines = layout_lines(cells, font, inner)
                 for i, line in enumerate(lines):
                     blocks.append(lyric_block(line, i == 0, i == len(lines) - 1, chorus))
             continue
         per_line = [line_tracks(tracks, index) for index in range(len(tracks[0]["rows"]))]
         indent = max([ROW_INDENT] + [text_width(mark, font, MARK_SIZE, bold=True) + 8 * PX
                                      for line in per_line for mark, _ in line])
-        for entries in per_line:
+        stacked_width = width - indent - ROW_INDENT
+        singles = [row_cells(entries[0][1], flats) if len(entries) == 1 else None for entries in per_line]
+        packed, cursor = [], 0                     # 各段次都一樣的短句（只印一行）才併，疊好幾行的句子不動
+        for cells in pack_lines(singles, font, stacked_width):
+            if cells is None:
+                packed.append([(mark, row_cells(row, flats)) for mark, row in per_line[cursor]])
+                cursor += 1
+            else:
+                packed.append([("", cells)])
+                cursor += sum(1 for c in cells if c.get("gap")) + 1
+        for entries in packed:
             marks = [mark for mark, _ in entries]
-            lines = layout_merged([row_cells(row, flats) for _, row in entries], font, width - indent - ROW_INDENT)
+            lines = layout_merged([cells for _, cells in entries], font, stacked_width)
             for i, line in enumerate(lines):
                 blocks.append(merged_block(line, marks, indent, i == 0, i == len(lines) - 1, chorus))
 

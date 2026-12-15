@@ -349,3 +349,67 @@ def test_s001_like_real_length_fits_in_four_pages(tmp_path):
     assert len(all_pages) <= 4
     text = "".join(p.extract_text() for p in all_pages).replace("\n", "").replace(" ", "")
     assert "橋段1·3·5" in text and "橋段2·4" in text
+
+
+# ---------- 短句併行 ----------
+
+def cells_of(text, chords, bars=()):
+    return sheet_pdf.row_cells(lyric_row(text, chords, bars=bars), False)
+
+
+def test_two_short_lines_share_one_row():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    a, b = cells_of("今天加油", {0: C, 2: G}, {0}), cells_of("今天為我加油", {0: AM, 3: F}, {0})
+    packed = sheet_pdf.pack_lines([a, b], font, 250)
+    assert len(packed) == 1
+    line = sheet_pdf.layout_lines(packed[0], font, 250)[0]
+    assert "".join(c["c"] for c in line) == "今天加油今天為我加油"
+    assert [c["chord"] for c in line if c["chord"]] == ["C", "G", "Am", "F"]       # 和弦還在各自的字上
+    assert [c["c"] for c in line if c["chord"]] == ["今", "加", "今", "我"]
+    assert [c["c"] for c in line if c["bar"]] == ["今", "今"]
+    gap = next(c for c in line if c.get("gap"))
+    second = next(c for c in line if c["chord"] == "Am")
+    assert second["x"] >= gap["x"] + sheet_pdf.JOIN_GAP * sheet_pdf.LYRIC_SIZE - 0.01
+
+
+def test_long_line_stays_alone():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    short, long = cells_of("今天加油", {0: C}), cells_of("小時候你牽著我的手走過", {0: G})
+    assert len(sheet_pdf.pack_lines([short, long, short], font, 250)) == 3
+    assert len(sheet_pdf.pack_lines([short, None, short], font, 250)) == 3          # 疊行的句子不併
+
+
+def test_short_lines_not_joined_when_too_wide():
+    font = sheet_pdf.register_font(sheet_pdf.find_cjk_font())
+    a = cells_of("今天加油吧", {0: [0, "maj7", 4], 2: [7, "sus4", 7], 4: [9, "min7", 9]})
+    assert len(sheet_pdf.pack_lines([a, a, a], font, 120)) == 3
+
+
+SHORTS = ["今天加油", "今天為我加油", "加油加油", "一起走吧", "向前走"]
+
+
+def s001_with_short_lines():
+    """64 句、全部標成「橋段 N」，夾雜 10 句 4～6 字的短句（A 段第 2、3 句，B 段第 3、4 句；重複時歌詞相同）。"""
+    data = s001_like(a_lines=14, b_lines=11)
+    block, index = None, 0
+    for row in data["rows"]:
+        if row["type"] != "lyric":
+            continue
+        if row.get("section"):
+            block, index = row["section"], 0
+        else:
+            index += 1
+        a_block = block in ("橋段 1", "橋段 3", "橋段 5")
+        if (a_block and index in (1, 2)) or (not a_block and index in (2, 3)):
+            text = SHORTS[(index + (0 if a_block else 2)) % len(SHORTS)]
+            row["cells"] = lyric_row(text, {0: C if a_block else AM, 2: G if a_block else F}, bars={0})["cells"]
+    return data
+
+
+def test_s001_with_short_lines_fewer_pages(tmp_path):
+    data = s001_with_short_lines()
+    out = sheet_pdf.build_pdf(data, str(tmp_path / "short.pdf"))
+    text = "".join(p.extract_text() for p in pages(out)).replace("\n", "").replace(" ", "")
+    assert sum(1 for r in data["rows"] if r["type"] == "lyric" and len(r["cells"]) <= 6) == 10
+    assert "今天為我加油" in text
+    assert len(pages(out)) <= 4
