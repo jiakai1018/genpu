@@ -11,3 +11,6 @@ CLAUDE.local.md
 .claude/
 docs/superpowers/
 design-system/
+
+colab/sample_data/*
+!colab/sample_data/README.md
