@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36388883/README.md)
 # 跟譜 genpu
 
 **華語流行歌的吉他和弦譜網站：上傳一首歌，自動產生「歌詞＋和弦＋時間」的譜，播放時和弦和歌詞跟著音樂一起走。**
