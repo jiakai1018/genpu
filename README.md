@@ -154,7 +154,7 @@ python app.py
 | [Gradio](https://gradio.app) | 網站介面 | Apache 2.0 |
 | [pypinyin](https://github.com/mozillazg/python-pinyin) | 注音與拼音 | MIT |
 | [pyngrok](https://github.com/alexdlaird/pyngrok) | Colab 固定網址 | MIT |
-| [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) | 瀏覽器端變調 | LGPL-2.1 |
+| [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) | 瀏覽器端變調 | LGPL-2.1（全文見 `vendor/SOUNDTOUCH_LICENSE.txt`） |
 
 ## 已知限制
 
