@@ -48,7 +48,7 @@ def test_bundle_imports_in_isolation(tmp_path):
         assert sorted(bundle.namelist()) == sorted(make_colab_bundle.FILES)
         bundle.extractall(target)
     code = ("import sys; sys.path.insert(0, sys.argv[1]);"
-            "import pipeline, sheet_builder, os;"
+            "import pipeline, sheet_builder, sheet_pdf, os;"
             "assert os.path.dirname(os.path.abspath(pipeline.__file__)) == sys.argv[1];"
             "assert os.path.exists(sheet_builder.SOUNDTOUCH) and os.path.exists(sheet_builder.TEMPLATE)")
     done = subprocess.run([sys.executable, "-I", "-c", code, str(target)], cwd=str(tmp_path),

@@ -38,7 +38,8 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 
 ## 輸出
 - 筆記本內嵌的譜面頁（單一 HTML，音檔以 base64 內嵌；YouTube 模式的播放需要網路；其他情況能否完全離線：未驗證）
-- `MyDrive/genpu_colab/output/<編號>.html`（並自動觸發下載）
+- `MyDrive/genpu_colab/output/<編號>.html`（並自動觸發下載）：**電腦用、可播放**（內含音檔、跟著捲動、變調）
+- `MyDrive/genpu_colab/output/<編號>.pdf`（並自動觸發下載）：**手機用、只能看**。歌詞、和弦（放在變換處的字上方）、小節線、段落標題、調性與 BPM；沒有音檔、不能播放或變調。由純 Python 的 `sheet_pdf.py`（reportlab）產生，不需要瀏覽器或 JavaScript
 - 純文字預覽（印在筆記本）
 - `MyDrive/genpu_colab/data/final/<編號>.csv`：song_id, line_no, start, end, lyric, chords, chord_starts, key
 
@@ -50,16 +51,19 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 ## 範例資料
 儲存庫不附任何有著作權的音檔。請把你有權使用的短音檔（自己錄製的，或 CC0／公共領域的音檔）放進 `colab/sample_data/`，再在筆記本步驟 3 上傳。詳見 `sample_data/README.md`。
 
-## 用手機看譜（選用，筆記本步驟 6）
-- **臨時公開連結**：筆記本最後的選用格用 Gradio（Python）`share=True` 開一個臨時 HTTPS 網址，手機瀏覽器直接開。連結約 72 小時失效；**任何拿到連結的人都能看到譜與你的音檔，請勿分享。** 這一格才需要 `pip install gradio`，核心流程不需要。
-- **不開伺服器**：下載輸出的 HTML（或在手機的雲端硬碟 App 開啟），用手機瀏覽器開。HTML 內含 base64 音檔，檔案較大。
-- 手機端的實際步驟（連結是否可開、音檔能否播放、變調功能是否可用）：未驗證。Gradio 對 `.html` 檔案路由的行為也未驗證。
+## 用手機看譜
+- **建議先用 PDF**：開手機的 Google 雲端硬碟 App（或檔案 App），打開 `genpu_colab/output/<編號>.pdf`。頁面約 105×187 mm、歌詞 15 pt，不用縮放；不含音檔，可放心傳給自己的手機。手機實際開啟的外觀：未驗證。
+- **HTML 是電腦用**：需要播放、跟著捲動、變調時，在電腦瀏覽器開 `.html`。使用者回報它在手機上打不開，所以手機不建議用。HTML 內含你的音檔，請勿分享。
+- **（選用）Gradio 臨時連結**：筆記本最後的選用格用 Gradio（Python）`share=True` 開一個臨時 HTTPS 網址，手機瀏覽器可開。連結約 72 小時失效；**任何拿到連結的人都能看到譜與你的音檔，請勿分享。** 這一格才需要 `pip install gradio`，核心流程不需要。手機上能否順利開啟與播放、Gradio 對 `.html` 檔案路由的行為：未驗證。
+
+### PDF 的字型
+reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-arphic-uming`、`fonts-wqy-microhei`；`sheet_pdf.py` 依序找這些字型，再找 macOS／Windows 的中文字型，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。這兩個 apt 套件在 Colab 的實際路徑與字形：未驗證（本機只用 macOS Songti 繁體驗證過版面）。
 
 ## 打包
-`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組，以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL 授權，會被內嵌進輸出的 HTML 頁面）。後三者是非 Python 資產。
+`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL 授權，會被內嵌進輸出的 HTML 頁面）。後三者是非 Python 資產。
 
 ## 驗證狀態
-已驗證：筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`、`python app.py --song` 路徑未改動。
+已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`、`python app.py --song` 路徑未改動。
 
 ## 已知未驗證
 - [ ] 實際在 Colab 端到端執行
@@ -67,5 +71,6 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 - [ ] 在 Colab 下載 YouTube
 - [ ] 內嵌 iframe 顯示
 - [ ] pip 套件組合（stable-ts 與 openai-whisper）
-- [ ] 手機看譜（Gradio 臨時連結、HTML 下載後在手機開啟）
+- [ ] 手機看譜（PDF 在手機雲端硬碟 App 開啟、Gradio 臨時連結、HTML 下載後在手機開啟）
+- [ ] Colab 上 PDF 的中文字型（`fonts-arphic-uming`／`fonts-wqy-microhei` 的路徑與字形）
 - [ ] 修正後的歌詞對齊（original_split）在 Colab 上的實際效果
