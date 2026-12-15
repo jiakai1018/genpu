@@ -44,8 +44,8 @@ PAGE_SIZE = (105 * 72 / 25.4, 187 * 72 / 25.4)    # 約 105×187 mm，手機直�
 PX = PAGE_SIZE[0] / 390                          # 網頁在 390px 寬手機上的 1px 對到 PDF 的點數（≈0.76pt）
 
 MARGIN = 14 * PX            # 左右邊界（網頁窄螢幕的 main 左右留白）
-MARGIN_TOP = 20 * PX
-MARGIN_BOTTOM = 24 * PX     # 含頁尾
+MARGIN_TOP = 14 * PX
+MARGIN_BOTTOM = 20 * PX     # 含頁尾
 ROW_INDENT = 12 * PX        # 每列左側內距（合併段落時放「1」「2」標記）
 LYRIC_SIZE = 18 * PX        # 歌詞 ≈ 13.7pt（網頁 22px 在 PDF 太佔頁數，縮成 18px）
 CHORD_SIZE = LYRIC_SIZE * 0.78        # 和弦 ≈ 10.7pt 粗體
@@ -62,7 +62,7 @@ CHORD_BAND = CHORD_SIZE * 1.2      # 和弦那一行的高度
 LYRIC_BAND = LYRIC_SIZE * 1.4      # 歌詞那一行的高度
 ROW_PAD_TOP = 2 * PX
 ROW_PAD_BOTTOM = 4 * PX
-HEAD_GAP_TOP = 14 * PX
+HEAD_GAP_TOP = 10 * PX
 HEAD_GAP_BOTTOM = 3 * PX
 DOT = "\u00b7"                     # 段次之間的間隔號「·」（中文字型多半沒有「・」）
 REPEAT_SIMILARITY = 0.85           # 每一句的和弦（含小節線）相似度都 ≥ 這個值，才算同一段的重複
@@ -421,22 +421,33 @@ def group_rows(rows):
     return groups
 
 
-def chord_tokens(row, flats):
-    """一句的和弦進行（含小節線），用來比對兩段是不是同一套和弦。"""
-    return [("|" if cell.get("bar") else "") + chord_label(cell.get("chord"), flats)
-            for cell in row["cells"] if cell.get("chord") or cell.get("bar")]
+def chord_tokens(row, flats, loose=False):
+    """
+    一句的和弦進行（含小節線），用來比對兩段是不是同一套和弦。
+    行首淡色帶入的和弦（不是小節開頭）不算。loose=True 時只比根音（C/E 當 C、D7 當 D）。
+    """
+    tokens = []
+    for cell in row["cells"]:
+        chord, bar = cell.get("chord"), bool(cell.get("bar"))
+        if (cell.get("carry") and not bar) or not (chord or bar):
+            continue
+        name = ""
+        if chord:
+            name = chord_name((chord[0], "maj", chord[0]), flats) if loose else chord_label(chord, flats)
+        tokens.append(("|" if bar else "") + name)
+    return tokens
 
 
 def line_text(row):
     return "".join(cell.get("c", "") for cell in row["cells"]).strip()
 
 
-def same_chords(a, b, flats, tolerance=REPEAT_SIMILARITY):
-    """兩段句數相同，且每一句的和弦進行相似度都 ≥ tolerance → 視為同一段的重複。"""
+def same_chords(a, b, flats, tolerance=REPEAT_SIMILARITY, loose=False):
+    """兩段句數相同，且每一句的和弦進行相似度都 ≥ tolerance → 視為同一段的重複（loose：只比根音）。"""
     if len(a["rows"]) != len(b["rows"]):
         return False
     for x, y in zip(a["rows"], b["rows"]):
-        ta, tb = chord_tokens(x, flats), chord_tokens(y, flats)
+        ta, tb = chord_tokens(x, flats, loose), chord_tokens(y, flats, loose)
         if (ta or tb) and difflib.SequenceMatcher(None, ta, tb, autojunk=False).ratio() < tolerance:
             return False
     return True
@@ -450,10 +461,12 @@ def split_label(label):
 
 def merge_repeats(groups, flats):
     """
-    把和弦相同的重複段落併到第一次出現的地方：
-    - 和弦只印一次，每次重複的歌詞各印一行疊在同一組和弦下（左側標「1」「2」）；
+    把和弦相同的重複段落併到第一次出現的地方（看內容，不看標籤：段落偵測常把整首都標成「橋段 N」）：
+    - 句數相同、每句和弦相似度 ≥ 0.85 就算重複；先比完整和弦，比不上再只比根音（C/E 與 C、D7 與 D 視為相同），
+      印出來的和弦一律用第一次出現的那段；
+    - 和弦只印一次，每次重複的歌詞疊在同一組和弦下（左側標段次「1」「3」），同一句歌詞相同的只印一行；
     - 歌詞也完全一樣的就不重印，標籤寫「副歌 ×2」；
-    - 原本重複出現的位置留一行「主歌 2 → 同「主歌 1·2」，唱標 2 的歌詞」，照著唱的順序看也不會迷路。
+    - 原本重複出現的位置留一行「橋段 3 → 和弦同「橋段 1·3」，唱標 3 的歌詞」，照著唱的順序看也不會迷路。
     回傳新的段落清單：歌詞段落多了 'tracks'（[{'numbers', 'rows'}]）與 'numbers'；重複處變成 {'type': 'ref'}。
     """
     out, masters = [], []
@@ -462,31 +475,75 @@ def merge_repeats(groups, flats):
             out.append(group)
             continue
         part, number = split_label(group["label"])
+        occurrence = (part, number, group["label"])
         master = None
-        if part:
-            master = next((m for m in masters if m["part"] == part and same_chords(m, group, flats)), None)
+        if group["label"]:
+            for loose in (False, True):
+                for same_part in (True, False):
+                    master = next((m for m in masters if (m["part"] == part or not same_part)
+                                   and same_chords(m, group, flats, loose=loose)), None)
+                    if master:
+                        break
+                if master:
+                    break
         if master is None:
-            group = dict(group, part=part, numbers=[number] if number else [],
-                         tracks=[{"numbers": [number] if number else [], "rows": group["rows"]}])
-            if part:
+            group = dict(group, part=part, occurrences=[occurrence],
+                         tracks=[{"occurrences": [occurrence], "rows": group["rows"]}])
+            if group["label"]:
                 masters.append(group)
             out.append(group)
             continue
-        master["numbers"].append(number)
+        master["occurrences"].append(occurrence)
         texts = [line_text(row) for row in group["rows"]]
         track = next((t for t in master["tracks"] if [line_text(row) for row in t["rows"]] == texts), None)
         if track:
-            track["numbers"].append(number)
+            track["occurrences"].append(occurrence)
         else:
-            master["tracks"].append({"numbers": [number], "rows": group["rows"]})
-        out.append({"type": "ref", "label": group["label"], "kind": group["kind"], "master": master})
+            master["tracks"].append({"occurrences": [occurrence], "rows": group["rows"]})
+        out.append({"type": "ref", "label": group["label"], "kind": group["kind"], "master": master,
+                    "occurrence": occurrence})
+
+    def mark(master, occurrence):
+        part, number, label = occurrence
+        if not (part and number):
+            return label
+        one_part = len({o[0] for o in master["occurrences"]}) == 1
+        return number if one_part else part[0] + number
+
     for group in out:
-        if group["type"] == "lyric" and group.get("part") and len(group["numbers"]) > 1:
-            if len(group["tracks"]) == 1:
-                group["label"] = f"{group['part']} ×{len(group['numbers'])}"
-            else:
-                group["label"] = f"{group['part']} {DOT.join(group['numbers'])}"
+        if group["type"] == "ref":
+            group["name"] = mark(group["master"], group["occurrence"])
+        if group["type"] != "lyric" or "occurrences" not in group:
+            continue
+        for track in group["tracks"]:
+            track["numbers"] = [mark(group, o) for o in track["occurrences"]]
+        group["numbers"] = [mark(group, o) for o in group["occurrences"]]
+        if len(group["occurrences"]) < 2:
+            continue
+        by_part = {}
+        for part, number, label in group["occurrences"]:
+            by_part.setdefault(part or label, []).append(number)
+        if len(group["tracks"]) == 1 and len(by_part) == 1:
+            group["label"] = f"{next(iter(by_part))} ×{len(group['occurrences'])}"
+        else:
+            group["label"] = "／".join(f"{part} {DOT.join(n for n in numbers if n)}".strip()
+                                      for part, numbers in by_part.items())
     return out
+
+
+def line_tracks(tracks, index):
+    """第 index 句：歌詞相同的段次併成一行，回傳 [(標記, 那一列), …]；全部段次都一樣時標記留空。"""
+    merged = []
+    for track in tracks:
+        row = track["rows"][index]
+        same = next((m for m in merged if line_text(m[1]) == line_text(row)), None)
+        if same:
+            same[0].extend(track["numbers"])
+        else:
+            merged.append((list(track["numbers"]), row))
+    if len(merged) == 1:
+        return [("", merged[0][1])]
+    return [(DOT.join(numbers), row) for numbers, row in merged]
 
 
 def segments(cells):
@@ -739,9 +796,9 @@ def build_pdf(data, out_path, font_finder=None, page_size=PAGE_SIZE):
             x = draw_spaced(pdf, MARGIN, base, group["label"], HEAD_SIZE, color["accent_ink" if chorus else "muted"])
             target = anchors.get(id(master))
             where = "（見上方）" if target == state["page"] else (f"（第 {target} 頁）" if target else "")
-            number = split_label(group["label"])[1]
+            name = group["name"]
             text = f"→ 重複「{master['label']}」" if len(master["tracks"]) == 1 else \
-                f"→ 和弦同「{master['label']}」，唱標 {number} 的歌詞"
+                f"→ 和弦同「{master['label']}」，唱標 {name} 的歌詞"
             draw_text(pdf, x + 4 * PX, base, text + where, font, HEAD_SIZE, color["muted"])
         return (height, draw, False, None)
 
@@ -771,11 +828,12 @@ def build_pdf(data, out_path, font_finder=None, page_size=PAGE_SIZE):
                 for i, line in enumerate(lines):
                     blocks.append(lyric_block(line, i == 0, i == len(lines) - 1, chorus))
             continue
-        marks = [DOT.join(t["numbers"]) for t in tracks]
-        indent = max(ROW_INDENT, max(text_width(m, font, MARK_SIZE, bold=True) for m in marks) + 8 * PX)
-        for index in range(len(tracks[0]["rows"])):
-            cells = [row_cells(t["rows"][index], flats) for t in tracks]
-            lines = layout_merged(cells, font, width - indent - ROW_INDENT)
+        per_line = [line_tracks(tracks, index) for index in range(len(tracks[0]["rows"]))]
+        indent = max([ROW_INDENT] + [text_width(mark, font, MARK_SIZE, bold=True) + 8 * PX
+                                     for line in per_line for mark, _ in line])
+        for entries in per_line:
+            marks = [mark for mark, _ in entries]
+            lines = layout_merged([row_cells(row, flats) for _, row in entries], font, width - indent - ROW_INDENT)
             for i, line in enumerate(lines):
                 blocks.append(merged_block(line, marks, indent, i == 0, i == len(lines) - 1, chorus))
 

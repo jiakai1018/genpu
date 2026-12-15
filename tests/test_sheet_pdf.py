@@ -234,11 +234,12 @@ def long_song():
     chorus = ["小手拉大手", "一起往前走", "不管風多大雨多大", "都不放開手"] * 2
     bridge = ["如果時間能夠倒流", "我想回到那個路口", "再牽一次你的手", "再聽你說一次"]
     pre_chords = [{0: F, 2: G, 4: EM, 5: AM}, {0: DM, 2: G, 4: C, 5: G}]
+    chorus_chords = [{0: F, 2: G, 4: C, 5: AM}, {0: DM, 2: G, 4: C, 5: C}]
     rows = [sheet(0)["rows"][0]]
-    rows += section("主歌 1", verse1) + section("導歌 1", pre1, pre_chords, "pre") + section("副歌 1", chorus, kind="chorus")
-    rows += section("主歌 2", verse2) + section("導歌 2", pre2, pre_chords, "pre") + section("副歌 2", chorus, kind="chorus")
+    rows += section("主歌 1", verse1) + section("導歌 1", pre1, pre_chords, "pre") + section("副歌 1", chorus, chorus_chords, "chorus")
+    rows += section("主歌 2", verse2) + section("導歌 2", pre2, pre_chords, "pre") + section("副歌 2", chorus, chorus_chords, "chorus")
     rows += section("橋段 1", bridge, [{0: AM, 3: EM, 5: F}], "bridge")
-    rows += section("副歌 3", chorus, kind="chorus") + section("副歌 4", chorus, kind="chorus")
+    rows += section("副歌 3", chorus, chorus_chords, "chorus") + section("副歌 4", chorus, chorus_chords, "chorus")
     return dict(sheet(0), rows=rows)
 
 
@@ -272,3 +273,79 @@ def test_palette_is_single_source():
     source = open(sheet_pdf.__file__, encoding="utf-8").read()
     import re
     assert len(re.findall(r"#[0-9a-fA-F]{6}", source)) == len(sheet_pdf.PALETTE)
+
+
+# ---------- 模仿真實資料（S001〈小手拉大手〉）：段落偵測把整首都標成「橋段 N」 ----------
+
+CE = [0, "maj", 4]          # C/E
+D = [2, "maj", 2]
+D7 = [2, "7", 2]
+G7 = [7, "7", 7]
+A_CHORDS = [{0: C, 2: G, 4: AM, 6: EM}, {0: F, 3: C, 5: D, 7: G}, {0: C, 2: AM, 4: F, 6: G}]
+A_LOOSE = [{0: CE, 2: G, 4: AM, 6: EM}, {0: F, 3: CE, 5: D7, 7: G7}, {0: C, 2: AM, 4: F, 6: G}]   # 只差低音／七和弦
+B_CHORDS = [{0: AM, 2: EM, 4: F, 6: C}, {0: DM, 2: G, 4: C, 6: C}]
+B_LOOSE = [{0: AM, 2: EM, 4: F, 6: CE}, {0: DM, 2: G7, 4: C, 6: C}]
+HOOK = "我們小手拉大手"
+
+
+def s001_like(a_lines=6, b_lines=5, a_texts=None, b_texts=None):
+    """5 段都叫「橋段 N」：1/3/5 和弦幾乎一樣（只差 C/E、D7 這類），2/4 一樣；每段最後一句都是「我們小手拉大手」。"""
+    def texts(n, seed):
+        words = "春夏秋冬風雨晴雪山海天地日月星雲花草"
+        return [words[(seed + i) % 20] + "天的我們走過那條路" for i in range(n - 1)] + [HOOK]
+    rows = [sheet(0)["rows"][0]]
+    plan = [(A_CHORDS, a_lines, 1), (B_CHORDS, b_lines, 2), (A_LOOSE, a_lines, 3), (B_LOOSE, b_lines, 4), (A_LOOSE, a_lines, 5)]
+    for number, (chords, n, seed) in enumerate(plan, 1):
+        rows += section(f"橋段 {number}", texts(n, seed), chords, "bridge")
+    return dict(sheet(0), rows=rows)
+
+
+def test_merge_by_content_not_label():
+    groups = groups_of(s001_like()["rows"][1:])
+    kinds = [g["type"] for g in groups]
+    assert kinds == ["lyric", "lyric", "ref", "ref", "ref"]
+    assert groups[0]["label"] == "橋段 1·3·5" and groups[1]["label"] == "橋段 2·4"
+    assert groups[2]["master"] is groups[0] and groups[3]["master"] is groups[1]
+
+
+def test_loose_match_ignores_bass_and_extension_but_prints_first_chords():
+    a = {"rows": section("橋段 1", ["一二三四五六七八"] * 3, A_CHORDS)}
+    b = {"rows": section("橋段 3", ["一二三四五六七八"] * 3, A_LOOSE)}
+    assert not sheet_pdf.same_chords(a, b, False)
+    assert sheet_pdf.same_chords(a, b, False, loose=True)
+    rows = a["rows"] + b["rows"]
+    master = groups_of(rows)[0]
+    printed = [cell["chord"] for row in master["tracks"][0]["rows"] for cell in row["cells"] if cell.get("chord")]
+    assert CE not in printed and D7 not in printed and G7 not in printed      # 印的是第一段的和弦
+
+
+def test_loose_match_still_rejects_different_roots():
+    a = {"rows": section("橋段 1", ["一二三四五六七八"], [{0: C, 2: G, 4: AM, 6: EM}])}
+    b = {"rows": section("橋段 2", ["一二三四五六七八"], [{0: F, 2: D, 4: AM, 6: EM}])}
+    assert not sheet_pdf.same_chords(a, b, False, loose=True)
+
+
+def test_cross_label_merge_names_each_part():
+    rows = section("主歌 1", ["小時候你牽我手", "走過長長巷口"]) + section("副歌 1", ["後來我們走遠了", "忘了巷口模樣"])
+    groups = groups_of(rows)
+    assert groups[0]["label"] == "主歌 1／副歌 1"
+    assert [t["numbers"] for t in groups[0]["tracks"]] == [["主1"], ["副1"]]
+    assert groups[1]["name"] == "副1"
+
+
+def test_identical_lines_printed_once_within_merged_section():
+    tracks = [{"numbers": ["1"], "rows": section("橋段 1", ["春天", HOOK])},
+              {"numbers": ["3"], "rows": section("橋段 3", ["夏天", HOOK])}]
+    assert [m for m, _ in sheet_pdf.line_tracks(tracks, 0)] == ["1", "3"]
+    assert [m for m, _ in sheet_pdf.line_tracks(tracks, 1)] == [""]          # 「我們小手拉大手」只印一行
+
+
+def test_s001_like_real_length_fits_in_four_pages(tmp_path):
+    """64 句、全部標成「橋段 N」的真實長度歌曲：1/3/5 各 14 句、2/4 各 11 句。"""
+    data = s001_like(a_lines=14, b_lines=11)
+    assert sum(r["type"] == "lyric" for r in data["rows"]) == 64
+    out = sheet_pdf.build_pdf(data, str(tmp_path / "s001.pdf"))
+    all_pages = pages(out)
+    assert len(all_pages) <= 4
+    text = "".join(p.extract_text() for p in all_pages).replace("\n", "").replace(" ", "")
+    assert "橋段1·3·5" in text and "橋段2·4" in text
