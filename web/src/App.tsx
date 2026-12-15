@@ -6,6 +6,9 @@ import RequireAuth from './components/RequireAuth'
 import { useState } from 'react'
 import { AuthProvider, captureAuthError, useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
+import { FavoritesProvider } from './lib/favorites'
+import Favorites from './pages/Favorites'
+import Library from './pages/Library'
 import Login from './pages/Login'
 
 /** 占位頁：之後的任務會換成真正的頁面。 */
@@ -33,6 +36,7 @@ function Shell() {
   }
   if (pathname.startsWith('/s/')) return <Outlet />
   return (
+    <FavoritesProvider>
     <div className="shell">
       <header className="top-bar">
         <span className="brand">跟譜</span>
@@ -48,6 +52,7 @@ function Shell() {
       </main>
       <BottomNav />
     </div>
+    </FavoritesProvider>
   )
 }
 
@@ -63,8 +68,8 @@ export function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth />}>
         <Route element={<Shell />}>
-          <Route index element={<Soon title="曲庫" />} />
-          <Route path="favorites" element={<Soon title="收藏" />} />
+          <Route index element={<Library />} />
+          <Route path="favorites" element={<Favorites />} />
           <Route path="add" element={<Soon title="新增歌曲" />} />
           <Route path="admin" element={<AdminOnly />} />
           <Route path="s/:songId" element={<Soon title="譜面" />} />
