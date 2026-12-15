@@ -32,6 +32,7 @@ INTERLUDE_GAP = 4.0    # 一句唱完後超過 4 秒才出現的和弦 → 放�
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "sheet_template.html")
 SOUNDTOUCH = os.path.join(HERE, "vendor", "soundtouch.js")
+TOKENS = os.path.join(HERE, "sheet_tokens.css")
 OFFLINE_DIR = os.path.join(tempfile.gettempdir(), "genpu_offline")   # 離線版（含音檔）放暫存區，不佔雲端硬碟
 SIMILAR_LYRIC = 0.75    # 兩句歌詞相似度超過這個值，算「重複」
 SIMILAR_CHORDS = 0.6    # 兩段和弦進行相似度超過這個值，算「同一種段落」
@@ -391,6 +392,8 @@ def write_page(data, audio_src, out, head="", top=""):
     html = html.replace("__SONG_DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     html = html.replace("__AUDIO_SRC__", audio_src)
     html = html.replace("<!--__HEAD__-->", head).replace("<!--__TOP__-->", top)
+    with open(TOKENS, encoding="utf-8") as f:
+        html = html.replace("/*__TOKENS__*/", f.read())
     with open(SOUNDTOUCH, encoding="utf-8") as f:
         html = html.replace("/*__SOUNDTOUCH__*/", f.read().replace("</script", "<\\/script"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -406,7 +409,7 @@ def source_files(song_id, data_dir):
     return [os.path.join(data_dir, "songs.csv"),
             os.path.join(data_dir, "chords", f"{song_id}.csv"), beats_path(song_id, data_dir),
             os.path.join(data_dir, "lyrics", f"{song_id}_words.json"), os.path.join(data_dir, "lyrics", f"{song_id}.srt"),
-            TEMPLATE, SOUNDTOUCH, os.path.abspath(__file__)]
+            TEMPLATE, SOUNDTOUCH, TOKENS, os.path.abspath(__file__)]
 
 
 def is_fresh(path, song_id, data_dir):

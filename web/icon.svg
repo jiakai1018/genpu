@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2563eb"/>
+  <!-- 吉他撥片 -->
+  <path d="M256 92c-86 0-142 56-142 132 0 92 74 196 142 196s142-104 142-196c0-76-56-132-142-132z" fill="#ffffff"/>
+  <!-- 和弦指板格線 -->
+  <g stroke="#2563eb" stroke-width="12" stroke-linecap="round" fill="none">
+    <path d="M190 170v150M256 170v150M322 170v150"/>
+    <path d="M190 220h132M190 270h132"/>
+  </g>
+  <g fill="#2563eb">
+    <circle cx="223" cy="245" r="17"/>
+    <circle cx="289" cy="295" r="17"/>
+  </g>
+</svg>

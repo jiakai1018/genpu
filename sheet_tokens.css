@@ -1,0 +1,24 @@
+/* 跟譜色彩 token：模板與 React 前端共用的唯一來源 */
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --ink: #111827; --muted: #6b7280; --faint: #9ca3af; --line: #e5e7eb; --soft: #f9fafb;
+    --accent: #2563eb; --accent-soft: #eff6ff; --accent-ink: #1d4ed8; --accent-line: #bfdbfe;
+    --sec: #db2777; --bor: #7c3aed; --minv: #059669; --out: #d97706;
+    --glass: rgba(255,255,255,.92); --rule: #cbd5e1; --time: #c0c4cc; --switch-off: #d1d5db; --hover: #cbd5e1;
+  }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --bg: #0f1115; --ink: #e5e7eb; --muted: #9ca3af; --faint: #6b7280; --line: #262a33; --soft: #171a21;
+    --accent: #60a5fa; --accent-soft: #16213a; --accent-ink: #93c5fd; --accent-line: #1e3a8a;
+    --sec: #f472b6; --bor: #a78bfa; --minv: #34d399; --out: #fbbf24;
+    --glass: rgba(15,17,21,.9); --rule: #3f4552; --time: #4b5260; --switch-off: #3f4552; --hover: #3f4552;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      color-scheme: dark;
+      --bg: #0f1115; --ink: #e5e7eb; --muted: #9ca3af; --faint: #6b7280; --line: #262a33; --soft: #171a21;
+      --accent: #60a5fa; --accent-soft: #16213a; --accent-ink: #93c5fd; --accent-line: #1e3a8a;
+      --sec: #f472b6; --bor: #a78bfa; --minv: #34d399; --out: #fbbf24;
+      --glass: rgba(15,17,21,.9); --rule: #3f4552; --time: #4b5260; --switch-off: #3f4552; --hover: #3f4552;
+    }
+  }
