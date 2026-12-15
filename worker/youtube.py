@@ -8,12 +8,13 @@ from worker.errors import JobError
 # 標題裡要拿掉的宣傳字樣
 _NOISE = re.compile(
     r"official\s*(?:music\s*video|lyric\s*video|audio|video|mv)?|lyrics?\s*video|lyrics?|music\s*video"
-    r"|\bmv\b|動態歌詞|歌詞版|官方(?:完整)?版?",
+    r"|\bmv\b|動態歌詞|歌詞版|高音質|高畫質|官方(?:完整)?版?|\\bhd\\b|\\b4k\\b",
     re.I,
 )
 _BRACKETS = re.compile(r"[【\[]([^】\]]*)[】\]]")
 _PARENS = re.compile(r"[(（][^)）]*[)）]")
 # 開頭「中文名 英文名」的歌手名稱，後面還要有歌名
+_FEAT = re.compile(r"\b(?:ft|feat|featuring)\b\.?", re.I)
 _ARTIST_PREFIX = re.compile(r"^[一-鿿·]+\s+[A-Za-z][A-Za-z.\-']*(?:\s+[A-Za-z][A-Za-z.\-']*)*\s+(?=\S)")
 
 
@@ -25,7 +26,7 @@ def parse_video_id(text):
 def fetch_info(video_id):
     """不下載，只查影片資訊。"""
     import yt_dlp
-    opts = {"quiet": True, "no_warnings": True, "noplaylist": True}
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 30}
     with yt_dlp.YoutubeDL(opts) as ydl:
         return ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
 
@@ -49,7 +50,9 @@ def clean_title(raw):
         if cleaned:
             return cleaned
     text = _strip_noise(_BRACKETS.sub(" ", raw))
-    return _ARTIST_PREFIX.sub("", text).strip()
+    if not _FEAT.search(text):
+        text = _ARTIST_PREFIX.sub("", text).strip()
+    return text or raw
 
 
 def guess_title_artist(info, title_hint, artist_hint):
@@ -67,6 +70,7 @@ def download_audio(video_id, out_dir):
         "format": "bestaudio/best",
         "outtmpl": str(out_dir / "%(id)s.%(ext)s"),
         "noplaylist": True,
+        "socket_timeout": 30,
         "quiet": True,
         "no_warnings": True,
     }

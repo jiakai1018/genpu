@@ -34,6 +34,12 @@ def test_parse_video_id_invalid(text):
     ("  七里香  ", "七里香"),
     ("七里香 動態歌詞", "七里香"),
     ("周杰倫 Jay Chou 七里香 Official MV", "七里香"),
+    ("Official MV", "Official MV"),
+    ("【Official MV】", "【Official MV】"),
+    ("(Lyrics)", "(Lyrics)"),
+    ("【高音質】【動態歌詞】晴天", "晴天"),
+    ("晴天 ft. 某人 (Official Video)", "晴天 ft. 某人"),
+    ("晴天 feat. 某人", "晴天 feat. 某人"),
 ])
 def test_clean_title(raw, expected):
     assert youtube.clean_title(raw) == expected
@@ -72,6 +78,13 @@ def _fake_ydl(error=None, info=None):
 
         def prepare_filename(self, info):
             return info["_filename"]
+    FakeYDL.last_opts = []
+    orig = FakeYDL.__init__
+
+    def init(self, opts):
+        FakeYDL.last_opts.append(opts)
+        orig(self, opts)
+    FakeYDL.__init__ = init
     return FakeYDL
 
 
@@ -95,3 +108,16 @@ def test_download_audio_returns_path(monkeypatch, tmp_path):
     f.write_bytes(b"a")
     monkeypatch.setattr(yt_dlp, "YoutubeDL", _fake_ydl(info={"_filename": str(f)}))
     assert youtube.download_audio(VID, tmp_path) == f
+
+
+def test_download_audio_opts(monkeypatch, tmp_path):
+    import yt_dlp
+    f = tmp_path / "x.webm"
+    f.write_bytes(b"a")
+    fake = _fake_ydl(info={"_filename": str(f)})
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", fake)
+    youtube.download_audio(VID, tmp_path)
+    opts = fake.last_opts[0]
+    assert opts["noplaylist"] is True
+    assert opts["format"] == "bestaudio/best"
+    assert opts["socket_timeout"] == 30
