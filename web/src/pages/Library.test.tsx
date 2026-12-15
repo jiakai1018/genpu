@@ -18,7 +18,8 @@ function setup(opts: {
   songs?: (q: string | null) => Result | Promise<Result>
   favIds?: string[]
   favRows?: unknown[]
-  mutate?: Result
+  mutate?: Result | (() => Result | Promise<Result>)
+  favIdsFail?: () => boolean
 }) {
   const calls: Calls[] = []
   supabase.from.mockImplementation((table: string) => {
@@ -41,9 +42,10 @@ function setup(opts: {
     chain.delete = vi.fn(() => ((mode = 'delete'), c.delete++, chain))
     chain.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => {
       let r: Result | Promise<Result>
-      if (mode !== 'select') r = opts.mutate ?? { data: null, error: null }
+      if (mode !== 'select') r = typeof opts.mutate === 'function' ? opts.mutate() : (opts.mutate ?? { data: null, error: null })
       else if (table === 'songs') r = (opts.songs ?? (() => ({ data: [], error: null })))(q)
       else if (cols.includes('songs')) r = { data: opts.favRows ?? [], error: null }
+      else if (opts.favIdsFail?.()) r = { data: null, error: { message: 'x' } }
       else r = { data: (opts.favIds ?? []).map((song_id) => ({ song_id })), error: null }
       return Promise.resolve(r).then(res, rej)
     }
@@ -148,20 +150,111 @@ describe('Library 搜尋', () => {
 
 describe('收藏愛心', () => {
   it('立即切換；失敗時 aria-pressed 還原並出現 toast', async () => {
-    setup({ songs: () => ({ data: [A], error: null }), mutate: { data: null, error: { message: 'x' } } })
+    let reject: (r: Result) => void = () => {}
+    setup({ songs: () => ({ data: [A], error: null }), mutate: () => new Promise<Result>((r) => (reject = r)) })
     renderPage('library')
     const heart = await screen.findByRole('button', { name: /收藏 晴天/ })
-    await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(heart).toBeEnabled())
+    expect(heart).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(heart)
+    expect(heart).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('收藏失敗，請再試一次')).not.toBeInTheDocument()
+    await act(async () => reject({ data: null, error: { message: 'x' } }))
     expect(await screen.findByText('收藏失敗，請再試一次')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('收藏失敗，請再試一次')
     expect(heart).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('等待中連點只送一次請求，畫面與最終意圖一致', async () => {
+    let done: (r: Result) => void = () => {}
+    const calls = setup({ songs: () => ({ data: [A], error: null }), mutate: () => new Promise<Result>((r) => (done = r)) })
+    renderPage('library')
+    const heart = await screen.findByRole('button', { name: /收藏 晴天/ })
+    await waitFor(() => expect(heart).toBeEnabled())
+    await userEvent.click(heart)
+    await userEvent.click(heart)
+    expect(calls.reduce((n, c) => n + c.insert.length + c.delete, 0)).toBe(1)
+    await act(async () => done({ data: null, error: null }))
+    expect(heart).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('收藏 id 載入失敗：顯示錯誤、愛心停用；重試成功後啟用且狀態正確', async () => {
+    let fail = true
+    setup({ songs: () => ({ data: [A], error: null }), favIds: ['a'], favIdsFail: () => fail })
+    renderPage('library')
+    expect(await screen.findByText('無法載入收藏狀態')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    const heart = await screen.findByRole('button', { name: /收藏 晴天/ })
+    expect(heart).toBeDisabled()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: '重試' }))
+    await waitFor(() => expect(heart).toBeEnabled())
+    expect(heart).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('無法載入收藏狀態')).not.toBeInTheDocument()
+  })
+
+  it('載入完成前愛心停用', async () => {
+    let release: (r: Result) => void = () => {}
+    setup({ songs: () => ({ data: [A], error: null }) })
+    const orig = supabase.from.getMockImplementation()!
+    supabase.from.mockImplementation((t: string) => {
+      const c = orig(t) as { then: (...a: unknown[]) => unknown; select: (s: string) => unknown }
+      if (t === 'favorites') {
+        const then = c.then
+        c.then = (res, rej) => new Promise<Result>((r) => (release = r)).then(() => then(res, rej) as never)
+      }
+      return c
+    })
+    renderPage('library')
+    const heart = await screen.findByRole('button', { name: /收藏 晴天/ })
+    expect(heart).toBeDisabled()
+    await act(async () => release({ data: null, error: null }))
+    await waitFor(() => expect(heart).toBeEnabled())
+  })
+
+  it('封面載入失敗退回音樂圖示', async () => {
+    setup({ songs: () => ({ data: [A], error: null }) })
+    renderPage('library')
+    const link = await screen.findByRole('link', { name: /晴天/ })
+    const img = link.querySelector('img')!
+    await act(async () => img.dispatchEvent(new Event('error')))
+    expect(link.querySelector('img')).toBeNull()
+    expect(link.querySelector('.cover-empty')).not.toBeNull()
+  })
+
+  it('卸載後清掉防抖計時器，不再查詢也不報錯', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const calls = setup({})
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { unmount } = renderPage('library')
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    const before = calls.filter((c) => c.table === 'songs').length
+    await user.type(screen.getByRole('searchbox'), '晴')
+    unmount()
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(calls.filter((c) => c.table === 'songs').length).toBe(before)
+    expect(err).not.toHaveBeenCalled()
+    err.mockRestore()
+  })
+
+  it('查詢進行中卸載，回應晚到不報錯', async () => {
+    let resolve: (r: Result) => void = () => {}
+    setup({ songs: () => new Promise<Result>((r) => (resolve = r)) })
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { unmount } = renderPage('library')
+    await waitFor(() => expect(resolve).not.toBe(undefined))
+    unmount()
+    await act(async () => resolve({ data: [A], error: null }))
+    expect(err).not.toHaveBeenCalled()
+    err.mockRestore()
   })
 
   it('成功時維持已收藏，並送出 insert', async () => {
     const calls = setup({ songs: () => ({ data: [A], error: null }) })
     renderPage('library')
     const heart = await screen.findByRole('button', { name: /收藏 晴天/ })
+    await waitFor(() => expect(heart).toBeEnabled())
     await userEvent.click(heart)
     expect(heart).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(calls.some((c) => c.insert.length > 0)).toBe(true))
@@ -187,6 +280,7 @@ describe('Favorites 頁', () => {
     setup({ favIds: ['a', 'b'], favRows: rows, mutate: { data: null, error: { message: 'x' } } })
     renderPage('favorites')
     const heart = await screen.findByRole('button', { name: /晴天/ })
+    await waitFor(() => expect(heart).toBeEnabled())
     await userEvent.click(heart)
     expect(await screen.findByText('收藏失敗，請再試一次')).toBeInTheDocument()
     expect(screen.getByText('晴天')).toBeInTheDocument()
@@ -196,10 +290,21 @@ describe('Favorites 頁', () => {
   it('取消收藏成功後該列消失', async () => {
     const calls = setup({ favIds: ['a', 'b'], favRows: rows })
     renderPage('favorites')
-    await userEvent.click(await screen.findByRole('button', { name: /晴天/ }))
+    const h = await screen.findByRole('button', { name: /晴天/ })
+    await waitFor(() => expect(h).toBeEnabled())
+    await userEvent.click(h)
     await waitFor(() => expect(screen.queryByText('晴天')).not.toBeInTheDocument())
     expect(screen.getByText('稻香')).toBeInTheDocument()
     expect(calls.some((c) => c.delete > 0)).toBe(true)
+  })
+
+  it('收藏 id 載入失敗：列照常顯示、愛心停用且不顯示為已收藏', async () => {
+    setup({ favIds: ['a'], favRows: rows, favIdsFail: () => true })
+    renderPage('favorites')
+    const heart = await screen.findByRole('button', { name: /晴天/ })
+    expect(heart).toBeDisabled()
+    expect(heart).toHaveAttribute('aria-pressed', 'false')
+    expect(await screen.findByText('無法載入收藏狀態')).toBeInTheDocument()
   })
 
   it('沒有收藏時說明如何加入', async () => {

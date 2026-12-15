@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import SongList, { SkeletonRows } from '../components/SongList'
+import SongList, { FavoritesLoadError, SkeletonRows } from '../components/SongList'
 import { useFavorites } from '../lib/favorites'
 import { searchSongs, type SongCard } from '../lib/songs'
 
@@ -57,7 +57,7 @@ export default function Library() {
   } else if (songs.length === 0) {
     body = <p className="state-box muted">{query.trim() ? '找不到符合的歌曲，換個關鍵字試試。' : '曲庫還沒有歌曲，到「新增」貼上 YouTube 連結吧。'}</p>
   } else {
-    body = <SongList songs={songs} isOn={isOn} />
+    body = <SongList songs={songs} isOn={isOn} busy={loading} />
   }
 
   return (
@@ -73,6 +73,7 @@ export default function Library() {
           onChange={(e) => setInput(e.target.value)}
         />
       </div>
+      <FavoritesLoadError />
       {body}
     </section>
   )

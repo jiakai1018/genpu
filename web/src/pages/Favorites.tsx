@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import SongList, { SkeletonRows } from '../components/SongList'
+import SongList, { FavoritesLoadError, SkeletonRows } from '../components/SongList'
 import { useFavorites } from '../lib/favorites'
 import { listFavorites, type SongCard } from '../lib/songs'
 
@@ -21,8 +21,8 @@ export default function Favorites() {
     }
   }, [retry])
 
-  const isOn = useCallback((id: string) => !ready || ids.has(id), [ready, ids])
-  const shown = songs?.filter((s) => isOn(s.id)) ?? []
+  const isOn = useCallback((id: string) => ids.has(id), [ids])
+  const shown = ready ? (songs?.filter((s) => isOn(s.id)) ?? []) : (songs ?? [])
 
   let body
   if (error) {
@@ -48,6 +48,7 @@ export default function Favorites() {
   return (
     <section>
       <h1>收藏</h1>
+      <FavoritesLoadError />
       {body}
     </section>
   )

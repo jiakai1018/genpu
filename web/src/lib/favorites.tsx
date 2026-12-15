@@ -4,12 +4,15 @@ import { listFavoriteIds, toggleFavorite } from './songs'
 interface FavoritesState {
   /** 收藏 id 是否已載入；未載入前不知道誰被收藏。 */
   ready: boolean
+  /** 收藏 id 載入失敗；此時愛心維持停用，直到重試成功。 */
+  loadError: boolean
+  retry: () => void
   ids: ReadonlySet<string>
   /** 依目前畫面上的狀態切換：樂觀更新，失敗時還原並顯示 toast。 */
   toggle: (songId: string, currentlyOn: boolean) => void
 }
 
-const FavoritesContext = createContext<FavoritesState>({ ready: false, ids: new Set(), toggle: () => {} })
+const FavoritesContext = createContext<FavoritesState>({ ready: false, loadError: false, retry: () => {}, ids: new Set(), toggle: () => {} })
 
 const TOAST_MS = 3000
 
@@ -17,26 +20,38 @@ const TOAST_MS = 3000
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set())
   const [ready, setReady] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [toast, setToast] = useState('')
+  // 初始載入完成前使用者做過的切換；載入結果要合併這些，不能被覆蓋
+  const overrides = useRef(new Map<string, boolean>())
   const pending = useRef(new Set<string>())
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
     let alive = true
+    setLoadError(false)
     listFavoriteIds()
       .then((list) => {
         if (!alive) return
-        setIds(new Set(list))
+        const next = new Set(list)
+        overrides.current.forEach((on, id) => (on ? next.add(id) : next.delete(id)))
+        overrides.current.clear()
+        setIds(next)
         setReady(true)
       })
-      .catch(() => {})
+      .catch(() => alive && setLoadError(true))
     return () => {
       alive = false
-      clearTimeout(timer.current)
     }
-  }, [])
+  }, [attempt])
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   const setOne = useCallback((id: string, on: boolean) => {
+    overrides.current.set(id, on)
     setIds((prev) => {
       const next = new Set(prev)
       if (on) next.add(id)
@@ -63,7 +78,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <FavoritesContext.Provider value={{ ready, ids, toggle }}>
+    <FavoritesContext.Provider value={{ ready, loadError, retry, ids, toggle }}>
       {children}
       <div className="toast-region" role="status" aria-live="polite">
         {toast && <p className="toast">{toast}</p>}
@@ -74,11 +89,4 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
 export function useFavorites(): FavoritesState {
   return useContext(FavoritesContext)
-}
-
-/** 單首歌的樂觀收藏：on 立刻反映，失敗自動還原（並由 Provider 顯示 toast）。 */
-export function useOptimisticFavorite(songId: string): { on: boolean; toggle: () => void } {
-  const { ids, toggle } = useFavorites()
-  const on = ids.has(songId)
-  return { on, toggle: () => toggle(songId, on) }
 }
