@@ -8,7 +8,7 @@
 
 | 項目 | 結果 |
 | --- | --- |
-| 環境 | WSL2 Ubuntu，venv 在 `~/genpu/.venv`，Python 3.14，資料夾 `~/genpu-data`（`SONG_DATA_DIR`） |
+| 環境 | WSL2 Ubuntu，venv 在 `~/genpu/.venv`，Python 3.14（你的 venv；需求為 3.10 以上），資料夾 `~/genpu-data`（`SONG_DATA_DIR`） |
 | `python app.py --song S001` | 完整跑完：Demucs 分離成功；Whisper `medium` 模型（1.42G）下載並聽寫 55 句，寫入 `lyrics/S001.srt` |
 | lv-chordia 和弦辨識 | 在 WSL2 可用：調性 C 大調（信心 100%）、117 段和弦、129 BPM、小節長 1.86 秒，寫入 `chords/S001.csv` |
 | 譜面輸出 | `~/genpu-data/sheets/S001_web.html`，顯示「完成」 |
@@ -90,7 +90,7 @@ Wsl 模式的前提：repo 在 WSL 家目錄 `~/genpu`、venv 在 `~/genpu/.venv
 
 ### WSL2 閒置關閉
 
-幫手程式是長時間執行的程序，執行中 WSL2 不會被自動關閉，所以不用另外保活。若重開機後沒有自動執行，先確認排程是否存在、`genpu-worker.env` 是否在 `%USERPROFILE%`，再手動 `wsl -e bash -lc "cd ~/genpu && source .venv/bin/activate && python -m worker.main"` 看錯誤訊息。
+幫手程式是長時間執行的程序，執行中 WSL2 不會被自動關閉，所以不用另外保活。注意 `wsl --shutdown` 會停掉幫手程式；排程以 `-LogonType S4U` 註冊（不需登入就能開機執行）。若重開機後沒有自動執行，先確認排程是否存在、`genpu-worker.env` 是否在 `%USERPROFILE%`，再手動 `wsl -e bash -lc "cd ~/genpu && source .venv/bin/activate && python -m worker.main"` 看錯誤訊息。
 
 ## 疑難排解
 
@@ -99,7 +99,8 @@ Wsl 模式的前提：repo 在 WSL 家目錄 `~/genpu`、venv 在 `~/genpu/.venv
 - 一律使用 fp32（Whisper 與 stable-ts）。
 - 工作卡在 `processing` 超過 60 分鐘（幫手程式當掉或重開機）：下次 `claim_job()` 會自動放回佇列重跑。
 - Realtime 斷線：幫手程式會指數退避重連，並每 60 秒補掃一次佇列，不會漏工作。
-- 影片超過 600 秒會被拒絕；每人每日 5 首、同時排隊 3 首、全站每日 30 首。
+- 影片超過 600 秒會被拒絕；每人每日 5 首、同時排隊 3 首。
+- 全站每日 30 首是在幫手程式領工作（`claim_job`）時才檢查，不是送出時：以台灣時間（Asia/Taipei）計算當天 processing 與 done 的 `new` 工作，超過的 `new` 工作會留在佇列，等到隔天再處理；管理者的重新辨識、重新對齊、重新轉譜不計入。
 
 ## 部署（正式環境）檢查清單
 
@@ -111,13 +112,18 @@ Wsl 模式的前提：repo 在 WSL 家目錄 `~/genpu`、venv 在 `~/genpu/.venv
 - [ ] Authentication → Providers：只開 Email（magic link）與 Google，其他全部關閉。
 - [ ] Authentication → URL Configuration：Site URL 填 Vercel 網址（例如 `https://<網域>`）；Redirect URLs 白名單同時加入 `https://<網域>` 與 `https://<網域>/login`。
 - [ ] Realtime：migration 0006 已把 `public.jobs` 加入 `supabase_realtime`，到後台 Database → Replication 確認。
-- [ ] 在 SQL Editor 加入自己的邀請並設為管理者（先用 Email 或 Google 登入一次，讓 `profiles` 出現你的列）：
-
-```sql
-insert into public.invites (email) values ('你的信箱@example.com');
-update public.profiles set is_admin = true
-where id = (select id from auth.users where email = '你的信箱@example.com');
-```
+- [ ] 設定自己為管理者，順序不能顛倒（Before User Created hook 會拒絕不在 `invites` 的 Email，所以一定要先加邀請）：
+  1. 在 Supabase SQL Editor 加入自己的邀請：
+     ```sql
+     insert into public.invites (email) values ('<你的信箱>');
+     ```
+  2. 到網站用該 Email（或 Google）登入一次，觸發器才會建立你的 `profiles` 列。
+  3. 回 SQL Editor 設為管理者：
+     ```sql
+     update public.profiles set is_admin = true
+     where user_id = (select id from auth.users where email = '<你的信箱>');
+     ```
+     應顯示 `UPDATE 1`；再用 `select user_id, is_admin from public.profiles;` 確認你的那列 `is_admin` 為 true。
 
 ### 2. Vercel（另開新專案，舊的 `site/` 專案不動）
 
