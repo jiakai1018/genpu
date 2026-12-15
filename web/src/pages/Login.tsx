@@ -1,7 +1,7 @@
 import { Mail } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { NEXT_KEY, authErrorMessage, parseAuthError, safeNext, useSession } from '../lib/auth'
+import { authErrorMessage, clearNext, readNext, safeNext, setNext, takeAuthError, useSession } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 
 /** 登入頁：Email magic link 與 Google。 */
@@ -14,21 +14,22 @@ export default function Login() {
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  // OAuth 失敗會把錯誤放在網址（query 或 hash），載入時讀出來並清掉網址
+  // 被 captureAuthError 收起來的 OAuth 錯誤（例如邀請名單拒絕）在這裡顯示
   useEffect(() => {
-    const err = parseAuthError(window.location.search, window.location.hash)
-    if (!err) return
-    setError(authErrorMessage(err))
-    window.history.replaceState(null, '', window.location.pathname)
+    const msg = takeAuthError()
+    if (msg) setError(msg)
   }, [])
 
   if (loading) return <p className="status" role="status">載入中…</p>
-  if (session) return <Navigate to={from ?? '/'} replace />
+  if (session) {
+    const dest = from ?? readNext() ?? '/'
+    clearNext()
+    return <Navigate to={dest} replace />
+  }
 
   // OAuth / magic link 會離開本頁，先記下目的地讓回來時接得上
-  const rememberNext = () => {
-    if (from) localStorage.setItem(NEXT_KEY, from)
-  }
+  const rememberNext = () => setNext(from)
+  const loginUrl = window.location.origin + '/login'
 
   async function sendLink(e: FormEvent) {
     e.preventDefault()
@@ -38,11 +39,13 @@ export default function Login() {
     rememberNext()
     const { error: err } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: loginUrl },
     })
     setBusy(false)
-    if (err) setError(authErrorMessage(err))
-    else setSent(true)
+    if (err) {
+      clearNext()
+      setError(authErrorMessage(err))
+    } else setSent(true)
   }
 
   async function google() {
@@ -50,9 +53,12 @@ export default function Login() {
     rememberNext()
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: loginUrl },
     })
-    if (err) setError(authErrorMessage(err))
+    if (err) {
+      clearNext()
+      setError(authErrorMessage(err))
+    }
   }
 
   return (

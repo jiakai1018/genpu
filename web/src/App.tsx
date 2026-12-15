@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import BottomNav from './components/BottomNav'
 import InstallHint from './components/InstallHint'
 import RequireAuth from './components/RequireAuth'
-import { AuthProvider, useSession } from './lib/auth'
+import { useState } from 'react'
+import { AuthProvider, captureAuthError, useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
 import Login from './pages/Login'
 
@@ -20,16 +21,27 @@ function Soon({ title }: { title: string }) {
 /** 一般頁面的外殼：頂列（登出）＋內容＋底部分頁。譜面頁是全螢幕子頁，不套外殼。 */
 function Shell() {
   const { pathname } = useLocation()
+  const [logoutError, setLogoutError] = useState(false)
+  async function logout() {
+    setLogoutError(false)
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) setLogoutError(true)
+    } catch {
+      setLogoutError(true)
+    }
+  }
   if (pathname.startsWith('/s/')) return <Outlet />
   return (
     <div className="shell">
       <header className="top-bar">
         <span className="brand">跟譜</span>
-        <button type="button" onClick={() => supabase.auth.signOut()}>
+        <button type="button" onClick={logout}>
           <LogOut aria-hidden="true" size={20} />
           登出
         </button>
       </header>
+      {logoutError && <p className="field-error" role="alert">登出失敗，請再試一次</p>}
       <main className="content">
         {pathname === '/' && <InstallHint />}
         <Outlet />
@@ -64,6 +76,8 @@ export function AppRoutes() {
 }
 
 export default function App() {
+  // 必須在 BrowserRouter 讀網址之前，先收下 OAuth 失敗帶回的錯誤
+  captureAuthError()
   return (
     <BrowserRouter>
       <AuthProvider>

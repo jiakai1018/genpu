@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { authErrorMessage, parseAuthError } from './auth'
+import { authErrorMessage, parseAuthError, readNext, safeNext, setNext } from './auth'
 
 vi.mock('./supabase', () => ({ supabase: {} }))
 
@@ -27,5 +27,30 @@ describe('parseAuthError', () => {
   })
   it('沒有錯誤回傳 null', () => {
     expect(parseAuthError('?text=x', '#access_token=1')).toBeNull()
+  })
+})
+
+describe('safeNext', () => {
+  it.each(['//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', 'javascript:alert(1)', 'https://evil.com', '/login', '/login?x=1', '', 'add'])(
+    '拒絕 %j',
+    (p) => expect(safeNext(p)).toBeNull(),
+  )
+  it('拒絕非字串', () => expect(safeNext(undefined)).toBeNull())
+  it('接受站內路徑與 query', () => {
+    expect(safeNext('/add?text=https%3A%2F%2Fyoutu.be%2Fabc')).toBe('/add?text=https%3A%2F%2Fyoutu.be%2Fabc')
+    expect(safeNext('/')).toBe('/')
+    expect(safeNext('/s/abc')).toBe('/s/abc')
+  })
+})
+
+describe('setNext / readNext', () => {
+  it('讀得回、傳 null 會清掉、逾時失效', () => {
+    localStorage.clear()
+    setNext('/add?text=x')
+    expect(readNext()).toBe('/add?text=x')
+    setNext(null)
+    expect(readNext()).toBeNull()
+    localStorage.setItem('genpu-login-next', JSON.stringify({ to: '/add', t: Date.now() - 11 * 60 * 1000 }))
+    expect(readNext()).toBeNull()
   })
 })

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppRoutes } from '../App'
+import App, { AppRoutes } from '../App'
 import { AuthProvider } from '../lib/auth'
 import { setWho, supabase, type Who } from '../test/supabaseMock'
 
@@ -29,6 +29,7 @@ function renderAt(path: string, who: Who) {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  sessionStorage.clear()
   window.history.replaceState(null, '', '/')
 })
 
@@ -68,11 +69,11 @@ describe('路由與守衛', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.c')
     await userEvent.click(screen.getByRole('button', { name: /寄登入連結/ }))
     // 離開前寫入，讓 magic link 開回首頁時也能接回去
-    expect(localStorage.getItem('genpu-login-next')).toBe('/add?text=hello')
+    expect(JSON.parse(localStorage.getItem('genpu-login-next')!).to).toBe('/add?text=hello')
   })
 
   it('magic link 回到首頁時依記下的目的地轉到 /add?text=...', async () => {
-    localStorage.setItem('genpu-login-next', '/add?text=hello')
+    localStorage.setItem('genpu-login-next', JSON.stringify({ to: '/add?text=hello', t: Date.now() }))
     renderAt('/', 'user')
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/add?text=hello'))
     expect(localStorage.getItem('genpu-login-next')).toBeNull()
@@ -125,5 +126,45 @@ describe('登出', () => {
     renderAt('/', 'user')
     await userEvent.click(await screen.findByRole('button', { name: '登出' }))
     expect(supabase.auth.signOut).toHaveBeenCalled()
+  })
+})
+
+describe('OAuth 失敗從根網址回來（完整 App 路由）', () => {
+  const INVITE = '這個網站只開放受邀的朋友'
+  async function boot(url: string) {
+    setWho('anon')
+    window.history.replaceState(null, '', url)
+    render(<App />)
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    return screen.findByText(INVITE)
+  }
+
+  it('/#error_description=... 顯示邀請限制訊息', async () => {
+    const msg = await boot('/#error=access_denied&error_description=' + encodeURIComponent(INVITE))
+    expect(msg).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/login')
+    expect(window.location.hash).toBe('')
+  })
+
+  it('/?error=access_denied&error_description=... 顯示邀請限制訊息', async () => {
+    const msg = await boot('/?error=access_denied&error_description=' + encodeURIComponent(INVITE))
+    expect(msg).toBeInTheDocument()
+    expect(window.location.search).toBe('')
+  })
+
+  it('其他 OAuth 錯誤顯示一般訊息', async () => {
+    setWho('anon')
+    window.history.replaceState(null, '', '/?error=server_error&error_description=Database+error')
+    render(<App />)
+    expect(await screen.findByText('登入失敗，請再試一次')).toBeInTheDocument()
+  })
+})
+
+describe('登出失敗', () => {
+  it('signOut 回傳錯誤時顯示提示', async () => {
+    renderAt('/', 'user')
+    supabase.auth.signOut.mockResolvedValue({ error: { message: 'x' } })
+    await userEvent.click(await screen.findByRole('button', { name: '登出' }))
+    expect(await screen.findByText('登出失敗，請再試一次')).toBeInTheDocument()
   })
 })

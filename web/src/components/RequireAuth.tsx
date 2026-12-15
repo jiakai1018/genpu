@@ -1,15 +1,15 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { NEXT_KEY, safeNext, useSession } from '../lib/auth'
+import { clearNext, readNext, useSession } from '../lib/auth'
 
 /** 未登入導向 /login 並記住目的地（含 query，Android 分享目標才不會掉資料）。 */
 export default function RequireAuth() {
   const { session, loading } = useSession()
   const location = useLocation()
-  const pending = session && location.pathname === '/' ? safeNext(localStorage.getItem(NEXT_KEY)) : null
+  const pending = session && location.pathname === '/' ? readNext() : null
 
   useEffect(() => {
-    if (!loading && session && localStorage.getItem(NEXT_KEY)) localStorage.removeItem(NEXT_KEY)
+    if (!loading && session) clearNext()
   }, [session, loading])
 
   if (loading) return <p className="status" role="status">載入中…</p>

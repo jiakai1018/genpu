@@ -22,6 +22,8 @@ function renderLogin() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
+  localStorage.clear()
   window.history.replaceState(null, '', '/login')
 })
 
@@ -39,7 +41,7 @@ describe('Login', () => {
     await userEvent.click(screen.getByRole('button', { name: /寄登入連結/ }))
     expect(supabase.auth.signInWithOtp).toHaveBeenCalledWith({
       email: 'a@b.c',
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: window.location.origin + '/login' },
     })
     expect(await screen.findByText(/已寄出/)).toBeInTheDocument()
   })
@@ -69,7 +71,7 @@ describe('Login', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Google/ }))
     expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: window.location.origin + '/login' },
     })
   })
 

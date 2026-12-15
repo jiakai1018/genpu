@@ -29,20 +29,73 @@ export function parseAuthError(search: string, hash: string): { message: string 
   return null
 }
 
-/** 登入前想去的頁面（含 query），magic link 開回首頁時用來接回去。 */
+/** 登入前想去的頁面（含 query），magic link / OAuth 回來時用來接回去。 */
 export const NEXT_KEY = 'genpu-login-next'
+const NEXT_TTL_MS = 10 * 60 * 1000
+const AUTH_ERROR_KEY = 'genpu-auth-error'
 
-/** 只接受站內路徑，避免被導去外部網址。 */
+/** 只接受站內路徑：拒絕反斜線、控制字元、`//` 開頭、換 origin 與 /login 本身。 */
 export function safeNext(path: unknown): string | null {
   if (typeof path !== 'string') return null
-  if (!path.startsWith('/') || path.startsWith('//') || path.startsWith('/login')) return null
+  if (/[\\\u0000-\u001f\u007f]/.test(path)) return null
+  if (!path.startsWith('/') || path.startsWith('//')) return null
+  try {
+    const u = new URL(path, window.location.origin)
+    if (u.origin !== window.location.origin) return null
+    if (u.pathname === '/login' || u.pathname.startsWith('/login/')) return null
+  } catch {
+    return null
+  }
   return path
+}
+
+/** 記下（或清掉）登入後要去的頁面，附時間戳，10 分鐘後失效。 */
+export function setNext(path: string | null): void {
+  if (path) localStorage.setItem(NEXT_KEY, JSON.stringify({ to: path, t: Date.now() }))
+  else localStorage.removeItem(NEXT_KEY)
+}
+
+/** 讀出記下的目的地（過期或不安全回傳 null），不會清除。 */
+export function readNext(): string | null {
+  const raw = localStorage.getItem(NEXT_KEY)
+  if (!raw) return null
+  try {
+    const { to, t } = JSON.parse(raw) as { to?: unknown; t?: unknown }
+    if (typeof t !== 'number' || Date.now() - t > NEXT_TTL_MS) return null
+    return safeNext(to)
+  } catch {
+    return null
+  }
+}
+
+export function clearNext(): void {
+  localStorage.removeItem(NEXT_KEY)
+}
+
+/**
+ * 在任何導向之前，把 OAuth 失敗帶回網址的錯誤收進 sessionStorage 並清掉網址
+ * （RequireAuth 的導向會丟掉 query／hash）。可重複呼叫。
+ */
+export function captureAuthError(): void {
+  const err = parseAuthError(window.location.search, window.location.hash)
+  if (!err) return
+  sessionStorage.setItem(AUTH_ERROR_KEY, err.message)
+  window.history.replaceState(window.history.state, '', window.location.pathname)
+}
+
+/** 取出並清除先前收到的登入錯誤訊息（已經過 authErrorMessage）。 */
+export function takeAuthError(): string | null {
+  const msg = sessionStorage.getItem(AUTH_ERROR_KEY)
+  if (msg === null) return null
+  sessionStorage.removeItem(AUTH_ERROR_KEY)
+  return authErrorMessage({ message: msg })
 }
 
 const AuthContext = createContext<SessionState>({ session: null, profile: null, loading: true })
 
 /** 全站只訂閱一次 session，並取得該使用者的 profile（is_admin）。 */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  useState(captureAuthError)
   const [session, setSession] = useState<Session | null>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const [profileState, setProfileState] = useState<{ uid: string; profile: Profile | null } | null>(null)
