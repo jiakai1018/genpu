@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setWho, supabase } from '../test/supabaseMock'
-import { findYouTubeToken, submitSong, useMyJobs } from './jobs'
+import { findYouTubeToken, latestPerSong, submitSong, useMyJobs, type Job } from './jobs'
 
 vi.mock('./supabase', async () => ({ supabase: (await import('../test/supabaseMock')).supabase }))
 
@@ -42,6 +42,13 @@ describe('submitSong', () => {
     expect(await submitSong({ url: ID })).toEqual({ kind: 'error', message })
   })
 
+  it('錯誤訊息是 constructor 等原型屬性名稱時仍回一般錯誤', async () => {
+    for (const code of ['constructor', 'toString', '__proto__']) {
+      supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: code } })
+      expect(await submitSong({ url: ID })).toEqual({ kind: 'error', message: '送出失敗，請再試一次' })
+    }
+  })
+
   it('RPC 丟例外也回一般錯誤；回傳格式不明也是', async () => {
     supabase.rpc.mockRejectedValueOnce(new Error('net'))
     expect(await submitSong({ url: ID })).toEqual({ kind: 'error', message: '送出失敗，請再試一次' })
@@ -56,6 +63,19 @@ describe('findYouTubeToken', () => {
   })
   it('優先取網址而不是剛好 11 碼的普通單字', () => {
     expect(findYouTubeToken(`abcdefghijk https://youtu.be/${ID}`)).toBe(`https://youtu.be/${ID}`)
+  })
+  it('中文緊貼網址、後面接全形標點：取乾淨網址', () => {
+    expect(findYouTubeToken(`看這個https://youtu.be/${ID}?t=30，好聽`)).toBe(`https://youtu.be/${ID}?t=30`)
+    expect(findYouTubeToken(`（https://youtu.be/${ID}）`)).toBe(`https://youtu.be/${ID}`)
+    expect(findYouTubeToken(`來聽 https://youtu.be/${ID}.`)).toBe(`https://youtu.be/${ID}`)
+    expect(findYouTubeToken(`https://www.youtube.com/watch?v=${ID}&list=PL1。`)).toBe(`https://www.youtube.com/watch?v=${ID}&list=PL1`)
+  })
+  it('多個網址：第一個解析得到的優先', () => {
+    expect(findYouTubeToken(`https://example.com/a https://youtu.be/${ID} https://youtu.be/AAAAAAAAAAA`)).toBe(`https://youtu.be/${ID}`)
+  })
+  it('11 碼 ID 後面接標點也認得', () => {
+    expect(findYouTubeToken(`ID 是${ID}，謝謝`)).toBe(ID)
+    expect(findYouTubeToken(`${ID}。`)).toBe(ID)
   })
   it('只有 11 碼 ID 也可以；沒有就回傳 null', () => {
     expect(findYouTubeToken(ID)).toBe(ID)
@@ -94,7 +114,38 @@ function setupJobs(rows: () => unknown[]) {
   return calls
 }
 
+describe('latestPerSong', () => {
+  it('同一首歌只留最新（先出現）的一筆', () => {
+    const mk = (id: string, song_id: string, status: Job['status']) => ({ id, song_id, status }) as Job
+    const out = latestPerSong([mk('3', 'a', 'queued'), mk('2', 'b', 'done'), mk('1', 'a', 'failed')])
+    expect(out.map((j) => j.id)).toEqual(['3', '2'])
+  })
+})
+
 describe('useMyJobs', () => {
+  it('卸載時移除 visibilitychange 監聽', async () => {
+    fakeChannel()
+    setupJobs(() => [])
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const { result, unmount } = renderHook(() => useMyJobs())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const added = add.mock.calls.find((c) => c[0] === 'visibilitychange')
+    expect(added).toBeDefined()
+    unmount()
+    expect(remove).toHaveBeenCalledWith('visibilitychange', added![1])
+    add.mockRestore()
+    remove.mockRestore()
+  })
+
+  it('同一首歌有舊失敗與新排隊兩筆時只回傳最新一筆', async () => {
+    fakeChannel()
+    setupJobs(() => [row('2', 'queued', { song_id: 's1' }), row('1', 'failed', { song_id: 's1' })])
+    const { result } = renderHook(() => useMyJobs())
+    await waitFor(() => expect(result.current.jobs).toHaveLength(1))
+    expect(result.current.jobs[0].id).toBe('2')
+  })
+
   it('查自己的工作：requested_by、新到舊、最多 20 筆，並附歌名', async () => {
     const ch = fakeChannel()
     const calls = setupJobs(() => [row('1', 'queued')])

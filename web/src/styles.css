@@ -135,3 +135,4 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.job-retry-error { flex-basis: 100%; }

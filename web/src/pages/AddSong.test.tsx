@@ -58,6 +58,11 @@ describe('AddSong 預填', () => {
     expect(await screen.findByLabelText('YouTube 連結')).toHaveValue(URL)
   })
 
+  it('中文緊貼網址的分享文字：填入乾淨網址', async () => {
+    renderPage(`/add?text=${encodeURIComponent(`看這個${URL}?t=30，好聽`)}`)
+    expect(await screen.findByLabelText('YouTube 連結')).toHaveValue(`${URL}?t=30`)
+  })
+
   it('?url= 優先；url 無效時退而取 text', async () => {
     renderPage(`/add?url=${encodeURIComponent('https://example.com')}&text=${encodeURIComponent(URL)}`)
     expect(await screen.findByLabelText('YouTube 連結')).toHaveValue(URL)
@@ -154,12 +159,44 @@ describe('AddSong 狀態清單', () => {
     expect(supabase.rpc).toHaveBeenCalledWith('submit_song', { p_youtube_id: ID, p_title: null, p_artist: null })
   })
 
-  it('重試失敗時顯示訊息', async () => {
+  it.each([
+    ['pending_limit', '你已經有 3 首在排隊，等其中一首完成再送'],
+    ['daily_limit', '今天已經新增 5 首了，明天（台灣時間 0 點後）再來'],
+    ['boom', '送出失敗，請再試一次'],
+  ])('重試失敗（%s）：訊息顯示在該列並連到重試按鈕', async (code, message) => {
     rows = [job('1', 'failed', { error: 'x' })]
-    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'pending_limit' } })
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: code } })
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: '重試' }))
-    expect(await screen.findByText('你已經有 3 首在排隊，等其中一首完成再送')).toBeInTheDocument()
+    const btn = await screen.findByRole('button', { name: '重試' })
+    await userEvent.click(btn)
+    const msg = await screen.findByText(message)
+    expect(msg.closest('li')).toBe(btn.closest('li'))
+    expect(btn.getAttribute('aria-describedby')).toBe(msg.id)
+  })
+
+  it('重試後舊的失敗列不再出現：同一首歌只有一列、沒有重試按鈕', async () => {
+    rows = [
+      job('2', 'queued', { song_id: 's1' }),
+      job('1', 'failed', { song_id: 's1', error: '舊錯誤' }),
+    ]
+    renderPage()
+    expect(await screen.findByText('排隊中')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '重試' })).toBeNull()
+    expect(screen.queryByText('舊錯誤')).toBeNull()
+  })
+
+  it('最新一筆是失敗時仍有重試按鈕，且只有一列', async () => {
+    rows = [
+      job('2', 'failed', { song_id: 's1', error: '新錯誤' }),
+      job('1', 'failed', { song_id: 's1', error: '舊錯誤' }),
+    ]
+    supabase.rpc.mockResolvedValue({ data: { result: 'requeued', song_id: 's1' }, error: null })
+    renderPage()
+    expect(await screen.findByText('新錯誤')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: '重試' }))
+    expect(supabase.rpc).toHaveBeenCalledWith('submit_song', { p_youtube_id: ID, p_title: null, p_artist: null })
   })
 
   it('Realtime 事件會更新清單', async () => {

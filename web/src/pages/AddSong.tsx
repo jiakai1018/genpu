@@ -28,7 +28,7 @@ export default function AddSong() {
   const [success, setSuccess] = useState('')
   const [pending, setPending] = useState(false)
   const [retryingId, setRetryingId] = useState<string | null>(null)
-  const [listError, setListError] = useState('')
+  const [retryError, setRetryError] = useState<{ jobId: string; message: string } | null>(null)
   const busy = useRef(false)
   const { jobs, loading, error: loadError, refetch } = useMyJobs()
   const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
@@ -91,9 +91,9 @@ export default function AddSong() {
     if (!youtubeId || busy.current) return
     busy.current = true
     setRetryingId(jobId)
-    setListError('')
+    setRetryError(null)
     const r = await submitSong({ url: youtubeId })
-    if (r.kind === 'error') setListError(r.message)
+    if (r.kind === 'error') setRetryError({ jobId, message: r.message })
     else await handleOutcome(r)
     busy.current = false
     if (mounted.current) setRetryingId(null)
@@ -170,7 +170,6 @@ export default function AddSong() {
       <h2>我的工作</h2>
       <div aria-live="polite" className="job-list">
         {success && <p className="success">{success}</p>}
-        {listError && <p className="field-error">{listError}</p>}
         {loadError && jobs.length === 0 && <p className="field-error">載入失敗，請稍後再試。</p>}
         {!loading && !loadError && jobs.length === 0 && <p className="muted">還沒有送出過歌曲。</p>}
         <ul>
@@ -188,8 +187,14 @@ export default function AddSong() {
                 progress={j.progress}
                 error={j.error}
                 retrying={retryingId === j.id}
+                retryDescribedBy={retryError?.jobId === j.id ? `job-err-${j.id}` : undefined}
                 onRetry={j.status === 'failed' && j.song?.youtube_id ? () => void onRetry(j.id, j.song?.youtube_id ?? null) : undefined}
               />
+              {retryError?.jobId === j.id && (
+                <p id={`job-err-${j.id}`} className="field-error job-retry-error" role="alert">
+                  {retryError.message}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -21,23 +21,39 @@ export type Job = {
 
 const MSG_INVALID = '這不是 YouTube 影片連結'
 const MSG_GENERIC = '送出失敗，請再試一次'
-const ERROR_MESSAGES: Record<string, string> = {
-  invalid_id: MSG_INVALID,
-  daily_limit: '今天已經新增 5 首了，明天（台灣時間 0 點後）再來',
-  pending_limit: '你已經有 3 首在排隊，等其中一首完成再送',
-}
+const ERROR_MESSAGES = new Map<string, string>([
+  ['invalid_id', MSG_INVALID],
+  ['daily_limit', '今天已經新增 5 首了，明天（台灣時間 0 點後）再來'],
+  ['pending_limit', '你已經有 3 首在排隊，等其中一首完成再送'],
+])
 const RESULTS = ['queued', 'exists', 'requeued']
 const POLL_MS = 30_000
 const MAX_JOBS = 20
 
-/** 從一段文字（例如分享文字）取出第一個能解析出影片 ID 的片段；優先取網址，其次才是單獨的 11 碼 ID。 */
+const URL_IN_TEXT = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[\x21-\x7e]*/gi
+const BARE_IN_TEXT = /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{11}(?![A-Za-z0-9_-])/g
+const TRAILING_PUNCT = /[.,;:!?)\]}'"]+$/
+
+/**
+ * 從一段文字（例如分享文字）取出乾淨的網址或 11 碼 ID：
+ * 先找網址（遇到中文或全形標點即停，並去掉結尾標點），其次才是獨立的 11 碼 ID；取第一個解析得到 ID 的。
+ */
 export function findYouTubeToken(text: string): string | null {
-  const tokens = (text ?? '').match(/\S+/g) ?? []
-  const urlLike = tokens.filter((t) => /[/=]/.test(t))
-  for (const t of [...urlLike, ...tokens]) {
-    if (parseYouTubeId(t)) return t
+  const value = text ?? ''
+  for (const m of value.match(URL_IN_TEXT) ?? []) {
+    const clean = m.replace(TRAILING_PUNCT, '')
+    if (parseYouTubeId(clean)) return clean
+  }
+  for (const m of value.match(BARE_IN_TEXT) ?? []) {
+    if (parseYouTubeId(m)) return m
   }
   return null
+}
+
+/** 同一首歌只留最新的一筆工作（輸入須為新到舊）；重試會新增工作，舊的失敗列不該再出現。 */
+export function latestPerSong(jobs: Job[]): Job[] {
+  const seen = new Set<string>()
+  return jobs.filter((j) => (seen.has(j.song_id) ? false : (seen.add(j.song_id), true)))
 }
 
 function nullIfBlank(value?: string): string | null {
@@ -55,7 +71,7 @@ export async function submitSong(input: { url: string; title?: string; artist?: 
       p_title: nullIfBlank(input.title),
       p_artist: nullIfBlank(input.artist),
     })
-    if (error) return { kind: 'error', message: ERROR_MESSAGES[error.message] ?? MSG_GENERIC }
+    if (error) return { kind: 'error', message: ERROR_MESSAGES.get(error.message) ?? MSG_GENERIC }
     const res = data as { result?: string; song_id?: string } | null
     if (res?.result && RESULTS.includes(res.result) && res.song_id) {
       return { kind: res.result as 'queued' | 'exists' | 'requeued', songId: res.song_id }
@@ -99,7 +115,7 @@ export function useMyJobs() {
         .limit(MAX_JOBS)
       if (!alive.current || id !== seq.current) return
       if (err) throw err
-      setJobs(((data ?? []) as unknown as Row[]).map(toJob))
+      setJobs(latestPerSong(((data ?? []) as unknown as Row[]).map(toJob)))
       setError(false)
     } catch {
       if (alive.current && id === seq.current) setError(true)
