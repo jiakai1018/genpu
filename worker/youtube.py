@@ -8,7 +8,7 @@ from worker.errors import JobError
 # 標題裡要拿掉的宣傳字樣
 _NOISE = re.compile(
     r"official\s*(?:music\s*video|lyric\s*video|audio|video|mv)?|lyrics?\s*video|lyrics?|music\s*video"
-    r"|\bmv\b|動態歌詞|歌詞版|高音質|高畫質|官方(?:完整)?版?|\\bhd\\b|\\b4k\\b",
+    r"|\bmv\b|動態歌詞|歌詞版|高音質|高畫質|官方(?:完整)?版?|\bhd\b|\b4k\b",
     re.I,
 )
 _BRACKETS = re.compile(r"[【\[]([^】\]]*)[】\]]")

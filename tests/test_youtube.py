@@ -38,6 +38,7 @@ def test_parse_video_id_invalid(text):
     ("【Official MV】", "【Official MV】"),
     ("(Lyrics)", "(Lyrics)"),
     ("【高音質】【動態歌詞】晴天", "晴天"),
+    ("【HD】晴天【4K】", "晴天"),
     ("晴天 ft. 某人 (Official Video)", "晴天 ft. 某人"),
     ("晴天 feat. 某人", "晴天 feat. 某人"),
 ])
