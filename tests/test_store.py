@@ -55,8 +55,14 @@ def test_fail_non_new_without_sheet_marks_failed():
     assert song_updates(store) == [{"status": "failed", "error": "訊息"}]
 
 
-def test_fail_new_marks_failed_without_lookup():
+def test_fail_new_with_sheet_restores_done():
+    """new 工作在 finish 半成功（譜已寫入）後失敗：有譜的歌不能被標成 failed。"""
     store = make({"rows": []})
     store.fail({"id": 1, "song_id": "s", "kind": "new"}, "訊息")
+    assert song_updates(store) == [{"status": "done"}]
+
+
+def test_fail_new_without_sheet_marks_failed():
+    store = make(None)
+    store.fail({"id": 1, "song_id": "s", "kind": "new"}, "訊息")
     assert song_updates(store) == [{"status": "failed", "error": "訊息"}]
-    assert not any(op[:2] == ("songs", "select") for op in store.client.log)

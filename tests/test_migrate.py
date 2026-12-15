@@ -103,6 +103,18 @@ def test_migrate_rows_and_upload(env):
     assert s1["audio_path"] == f"{s1['id']}.m4a"
 
 
+def test_sheet_song_id_is_db_uuid(env):
+    """sheet.song_id 要等於 songs.id（uuid），網頁的離線快取以它為鍵；不能留著本機的 S001。"""
+    data_dir, client, store = env
+    mig.migrate(data_dir, client, store)
+    for row in client.songs:
+        assert row["sheet"]["song_id"] == row["id"]
+        assert not row["id"].startswith("S0")
+    client.songs[0]["sheet"]["song_id"] = "S001"
+    mig.migrate(data_dir, client, store, force=True)
+    assert client.songs[0]["sheet"]["song_id"] == client.songs[0]["id"]
+
+
 def test_dry_run_does_nothing(env):
     data_dir, client, store = env
     results = mig.migrate(data_dir, client, store, dry_run=True)

@@ -20,6 +20,7 @@
 """
 import argparse
 import os
+import uuid as uuidlib
 from pathlib import Path
 
 import library
@@ -73,12 +74,14 @@ def _migrate_one(data_dir, client, store, song, force):
         "sheet": data,
         "search_text": sheet_builder.search_text_of(song["title"], song["artist"], data["rows"]),
     }
+    # sheet.song_id 改成資料庫的 uuid（網頁的離線快取以它為鍵），新歌因此在本機先產生 id
+    uuid = existing["id"] if existing else str(uuidlib.uuid4())
+    data["song_id"] = uuid
     if existing:
-        uuid = existing["id"]
         client.table("songs").update(fields).eq("id", uuid).execute()
         verb = "已更新（force）"
     else:
-        row = {**fields, "youtube_id": song["youtube"] or None, "submitted_by": None}
+        row = {**fields, "id": uuid, "youtube_id": song["youtube"] or None, "submitted_by": None}
         uuid = client.table("songs").insert(row).execute().data[0]["id"]
         verb = "已新增"
     if not _upload(data_dir, client, store, song, uuid, audio):

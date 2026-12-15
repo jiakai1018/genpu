@@ -31,9 +31,15 @@ def fetch_info(video_id):
         return ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
 
 
+_LIVE_STATUSES = ("is_live", "is_upcoming", "post_live")
+
+
 def check_duration(info, limit_s=600):
-    """影片超過上限就拋出 JobError。"""
-    if (info.get("duration") or 0) > limit_s:
+    """直播、尚未結束處理的直播或查不到長度就拋出 JobError（否則會繞過上限並卡住工作者）；超過上限也拋出。"""
+    duration = info.get("duration")
+    if info.get("is_live") or info.get("live_status") in _LIVE_STATUSES or not duration or duration <= 0:
+        raise JobError("無法確認影片長度（可能是直播），請換一個影片")
+    if duration > limit_s:
         raise JobError("影片超過 10 分鐘，請換一個版本")
 
 

@@ -93,7 +93,8 @@ def _run_new(job, store, data_dir, song_id, prog, temp_dirs):
     prog.to("查詢影片資訊")
     info = youtube.fetch_info(video_id)
     youtube.check_duration(info)
-    title, artist = youtube.guess_title_artist(info, params.get("title") or "", params.get("artist") or "")
+    # submit_song 存的鍵是 title_hint／artist_hint；使用者填的優先於 yt-dlp 的猜測
+    title, artist = youtube.guess_title_artist(info, params.get("title_hint") or "", params.get("artist_hint") or "")
     prog.to("下載音訊")
     audio_dir = Path(data_dir) / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)

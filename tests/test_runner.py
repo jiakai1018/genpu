@@ -119,6 +119,25 @@ def test_too_long(env, monkeypatch):
     assert calls["yt_download"] == 0
 
 
+def test_new_job_user_hints_win_over_guess(env):
+    """submit_song 寫的是 title_hint／artist_hint；使用者填的歌名歌手要優先，finish 不能蓋成猜測值。"""
+    tmp, _ = env
+    store = FakeStore()
+    runner.run_job(job(title_hint="我填的歌名", artist_hint="我填的歌手"), store, tmp)
+    assert store.failed is None
+    f = store.finished
+    assert f["title"] == "我填的歌名" and f["artist"] == "我填的歌手"
+    assert f["search_text"].startswith("我填的歌名\n我填的歌手\n")
+    assert library.get_song(SONG, str(tmp))["title"] == "我填的歌名"
+
+
+def test_new_job_null_hints_fall_back_to_guess(env):
+    tmp, _ = env
+    store = FakeStore()
+    runner.run_job(job(title_hint=None, artist_hint=None), store, tmp)
+    assert store.finished["title"] == "歌名" and store.finished["artist"] == "歌手"
+
+
 def _local_data(tmp):
     (tmp / "lyrics").mkdir(exist_ok=True)
     (tmp / "lyrics" / f"{SONG}_words.json").write_text("[]")

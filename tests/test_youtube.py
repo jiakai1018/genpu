@@ -50,7 +50,25 @@ def test_check_duration():
     with pytest.raises(JobError, match="影片超過 10 分鐘，請換一個版本"):
         youtube.check_duration({"duration": 601})
     youtube.check_duration({"duration": 600})
-    youtube.check_duration({})
+
+
+@pytest.mark.parametrize("info", [
+    {"duration": 180, "is_live": True},
+    {"duration": 180, "live_status": "is_live"},
+    {"duration": 180, "live_status": "is_upcoming"},
+    {"duration": 180, "live_status": "post_live"},
+    {},
+    {"duration": None},
+    {"duration": 0},
+])
+def test_check_duration_rejects_live_or_unknown(info):
+    """直播或沒有長度的影片會繞過 10 分鐘上限並卡住工作者，一律拒絕。"""
+    with pytest.raises(JobError, match="無法確認影片長度"):
+        youtube.check_duration(info)
+
+
+def test_check_duration_allows_finished_live_recording():
+    youtube.check_duration({"duration": 300, "live_status": "was_live", "is_live": False})
 
 
 def test_guess_title_artist_priority():
