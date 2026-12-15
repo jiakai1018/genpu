@@ -45,10 +45,15 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 **著作權與分享：輸出的 HTML 內含你的音檔，只供你自己展示與測試，不可分享或公開發布；請只處理你有權使用的音檔。**
 
 ## 預計耗時
-3 分鐘歌曲在 T4 上的耗時：**尚未量測**。
+實測一次（僅一次，不代表一般情況）：T4 GPU、Whisper `small`、上傳音檔、4 分 6 秒（246 秒）的歌，處理 185 秒，環境安裝約 1 分鐘。其他長度與設定：未量測。
 
 ## 範例資料
 儲存庫不附任何有著作權的音檔。請把你有權使用的短音檔（自己錄製的，或 CC0／公共領域的音檔）放進 `colab/sample_data/`，再在筆記本步驟 3 上傳。詳見 `sample_data/README.md`。
+
+## 用手機看譜（選用，筆記本步驟 6）
+- **臨時公開連結**：筆記本最後的選用格用 Gradio（Python）`share=True` 開一個臨時 HTTPS 網址，手機瀏覽器直接開。連結約 72 小時失效；**任何拿到連結的人都能看到譜與你的音檔，請勿分享。** 這一格才需要 `pip install gradio`，核心流程不需要。
+- **不開伺服器**：下載輸出的 HTML（或在手機的雲端硬碟 App 開啟），用手機瀏覽器開。HTML 內含 base64 音檔，檔案較大。
+- 手機端的實際步驟（連結是否可開、音檔能否播放、變調功能是否可用）：未驗證。Gradio 對 `.html` 檔案路由的行為也未驗證。
 
 ## 打包
 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組，以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL 授權，會被內嵌進輸出的 HTML 頁面）。後三者是非 Python 資產。
@@ -62,3 +67,5 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 - [ ] 在 Colab 下載 YouTube
 - [ ] 內嵌 iframe 顯示
 - [ ] pip 套件組合（stable-ts 與 openai-whisper）
+- [ ] 手機看譜（Gradio 臨時連結、HTML 下載後在手機開啟）
+- [ ] 修正後的歌詞對齊（original_split）在 Colab 上的實際效果

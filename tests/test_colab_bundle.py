@@ -79,3 +79,13 @@ def test_notebook_has_no_secrets():
     text = open(NOTEBOOK, encoding="utf-8").read().lower()
     for word in ("service_role", "supabase", "api_key", "secret"):
         assert word not in text
+
+
+def test_notebook_defaults_to_zip_and_keeps_gradio_optional():
+    with open(NOTEBOOK, encoding="utf-8") as f:
+        nb = json.load(f)
+    sources = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    assert any(line.startswith('MODE = "zip"') for src in sources for line in src.splitlines())
+    install = next(src for src in sources if "lv-chordia" in src)
+    assert "gradio" not in install
+    assert any("pip -q install gradio" in src for src in sources)
