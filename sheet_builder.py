@@ -226,12 +226,6 @@ def add_bars(rows, chords, downbeats):
                 row["bars"] = bars
 
 
-def search_text_of(title, artist, rows):
-    """搜尋用文字：歌名、歌手與所有歌詞行，以換行相接（runner 與搬移程式共用）。"""
-    lines = [lyric_of(row) for row in rows if row.get("type") == "lyric"]
-    return "\n".join([title or "", artist or ""] + [line for line in lines if line])
-
-
 def lyric_of(row):
     return re.sub(r"\s+", "", "".join(cell["c"] for cell in row["cells"]))
 
@@ -413,14 +407,6 @@ def write_page(data, audio_src, out, head="", top=""):
     save_html(fill_template(f"{data['title']} - {data['artist']}", song_js, audio_src, head, top), out)
 
 
-def write_runtime_page(out):
-    """
-    執行時載入版（web/public/sheet.html）：不含任何歌曲資料與音檔，
-    由外層 React 頁面用 postMessage 傳入 genpu:load（樂譜資料＋音檔臨時網址）後才初始化。
-    """
-    save_html(fill_template("跟譜", "null", ""), out)
-
-
 def web_path(song_id, data_dir):
     return os.path.join(data_dir, "sheets", f"{song_id}_web.html")
 
@@ -525,9 +511,4 @@ def build_offline(song_id, data_dir="data"):
 
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) == 3 and sys.argv[1] == "--runtime":
-        # python sheet_builder.py --runtime web/public/sheet.html
-        write_runtime_page(sys.argv[2])
-        print(sys.argv[2])
-    else:
-        print(build_sheet(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "data"))
+    print(build_sheet(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "data"))

@@ -1,11 +1,5 @@
-"""sheet_tokens.css 的測試：模板內嵌後變數不變，且前端程式碼不寫死色碼。"""
-import glob
-import os
-import re
-
+"""sheet_tokens.css 的測試：模板內嵌後變數不變。"""
 import sheet_builder
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ORIGINAL_DECLARATIONS = [
     "--bg: #ffffff; --ink: #111827; --muted: #6b7280; --faint: #9ca3af; --line: #e5e7eb; --soft: #f9fafb;",
@@ -33,16 +27,3 @@ def test_write_page_inlines_tokens(tmp_path):
 
 def test_tokens_is_source_file():
     assert sheet_builder.TOKENS in sheet_builder.source_files("S001", "data")
-
-
-def test_no_hex_colors_in_web_src():
-    pattern = re.compile(r"#[0-9a-fA-F]{3,8}\b")
-    files = [f for ext in ("ts", "tsx", "css")
-             for f in glob.glob(os.path.join(ROOT, "web", "src", "**", f"*.{ext}"), recursive=True)]
-    bad = []
-    for f in files:
-        with open(f, encoding="utf-8") as fh:
-            for n, line in enumerate(fh, 1):
-                if pattern.search(line):
-                    bad.append(f"{f}:{n}")
-    assert not bad, bad

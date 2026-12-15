@@ -343,8 +343,8 @@
 
 <script>/*__SOUNDTOUCH__*/</script>
 <script>
-// 由 Python 產生的舊版網頁（app.py --song、匯出）這裡直接是樂譜資料；
-// 網站用的執行時版本（web/public/sheet.html）這裡是 null，等外層頁面用 postMessage 傳 genpu:load 進來。
+// sheet_builder.py（write_page）產生網頁時，這裡直接填入樂譜資料，載入後立刻初始化。
+// 若為 null（被其他頁面以 iframe 嵌入時），等外層頁面用 postMessage 傳 genpu:load 進來。
 let SONG = __SONG_DATA__;
 
 const SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
