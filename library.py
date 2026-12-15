@@ -88,6 +88,19 @@ def add_song(file_path, title, artist="", data_dir="data", youtube=""):
     return song_id
 
 
+def register_song(song_id, audio_path, title, artist="", youtube="", yt_offset=0, data_dir="data"):
+    """用指定的 song_id 新增或覆寫一筆 songs.csv（幫手程式用，source="youtube"）。
+    audio_path 存成相對於 data_dir 的路徑；不複製檔案。"""
+    entry = {"song_id": song_id, "title": (title or "").strip() or song_id,
+             "artist": (artist or "").strip() or "未填", "source": "youtube",
+             "audio_path": os.path.relpath(audio_path, data_dir),
+             "license": "YouTube 轉譜，僅供個人練習",
+             "youtube": youtube_id(youtube), "yt_offset": str(yt_offset)}
+    songs = [s for s in list_songs(data_dir) if s["song_id"] != song_id]
+    songs.append(entry)
+    write_songs(songs, data_dir)
+
+
 def song_summary(song, data_dir="data"):
     """歌曲庫卡片要用的資料：調性、和弦種類數、歌詞全文（搜尋用）、有沒有譜。"""
     song_id = song["song_id"]
