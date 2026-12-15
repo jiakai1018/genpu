@@ -120,3 +120,74 @@ def test_default_cleanup_removes_job_tmp(tmp_path):
     audio.write_text("x")
     watchdog.cleanup_job(JOB, tmp_path)
     assert not tmp.exists() and not audio.exists() and other.exists()
+
+
+import threading
+
+
+class BlockingStore(FakeStore):
+    def __init__(self, block="finish"):
+        super().__init__()
+        self.block, self.entered, self.release = block, threading.Event(), threading.Event()
+
+    def finish(self, job, fields):
+        self.calls.append(("finish",))
+        if self.block == "finish":
+            self.entered.set()
+            assert self.release.wait(5)
+
+    def fail(self, job, message):
+        self.calls.append(("fail", message))
+        if self.block == "fail":
+            self.entered.set()
+            assert self.release.wait(5)
+
+
+def _fire_during_write(block, write, tmp_path):
+    store = BlockingStore(block)
+    _, timers, exits, cleaned, kwargs = setup()
+    result = {}
+
+    def run(job, guarded, data_dir):
+        write(job, guarded)
+
+    worker = threading.Thread(
+        target=watchdog.run_with_watchdog, args=(run, JOB, store, tmp_path), kwargs=kwargs)
+    worker.start()
+    assert store.entered.wait(5)
+    timers[0].fn()
+    result.update(exits=list(exits), calls=list(store.calls), cleaned=list(cleaned))
+    store.release.set()
+    worker.join(5)
+    return result
+
+
+def test_timeout_during_finish_exits_without_fail(tmp_path):
+    result = _fire_during_write("finish", lambda job, g: g.finish(job, {}), tmp_path)
+    assert result["exits"] == [1]
+    assert result["calls"] == [("finish",)]
+
+
+def test_timeout_during_fail_exits_without_second_fail(tmp_path):
+    result = _fire_during_write("fail", lambda job, g: g.fail(job, "boom"), tmp_path)
+    assert result["exits"] == [1]
+    assert result["calls"] == [("fail", "boom")]
+
+
+def test_failed_finish_does_not_block_later_fail(tmp_path):
+    store, timers, exits, cleaned, kwargs = setup()
+
+    class Flaky(FakeStore):
+        def finish(self, job, fields):
+            raise RuntimeError("net")
+
+    store = Flaky()
+
+    def run(job, g, d):
+        try:
+            g.finish(job, {})
+        except RuntimeError:
+            g.fail(job, "處理失敗")
+
+    watchdog.run_with_watchdog(run, JOB, store, tmp_path, **kwargs)
+    assert store.calls == [("fail", "處理失敗")] and exits == []
