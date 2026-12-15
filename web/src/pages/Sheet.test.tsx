@@ -14,7 +14,16 @@ vi.mock('../lib/auth', () => ({ useSession: () => ({ session: { user: { id: 'u1'
 
 const { default: Sheet } = await import('./Sheet')
 
-type Row = { sheet: SheetData | null; audio_path: string | null; yt_offset: number; youtube_id: string | null; title: string; artist: string }
+type Row = {
+  sheet: SheetData | null
+  audio_path: string | null
+  yt_offset: number
+  youtube_id: string | null
+  title: string
+  artist: string
+  status?: string
+  error?: string | null
+}
 const createSignedUrl = vi.fn()
 let selectCols = ''
 
@@ -144,6 +153,25 @@ describe('譜面頁', () => {
     renderSheet()
     expect(await screen.findByText('找不到這首歌')).toBeInTheDocument()
     expect(cache.dropRecent).toHaveBeenCalledWith('F001')
+  })
+
+  it('sheet.song_id 與網址的 id 不同（搬移來的舊編號）：快取仍以網址的 id 存', async () => {
+    mockSong({ data: { ...ROW, sheet: sampleSheet({ song_id: 'S001' }) }, error: null })
+    renderSheet()
+    await waitFor(() => expect(cache.putRecent).toHaveBeenCalled())
+    const cached = cache.putRecent.mock.calls[0][0] as SheetData
+    expect(cached.song_id).toBe('F001')
+    expect(cache.getRecent).toHaveBeenCalledWith('F001')
+  })
+
+  it('轉譜失敗且沒有樂譜：顯示失敗訊息，不是還在轉譜', async () => {
+    mockSong({ data: { ...ROW, sheet: null, status: 'failed', error: '影片超過 10 分鐘，請換一個版本' }, error: null })
+    renderSheet()
+    expect(await screen.findByText(/轉譜失敗/)).toBeInTheDocument()
+    expect(screen.getByText(/影片超過 10 分鐘/)).toBeInTheDocument()
+    expect(screen.queryByText(/還在轉譜/)).not.toBeInTheDocument()
+    expect(selectCols).toContain('status')
+    expect(selectCols).toContain('error')
   })
 
   it('還在轉譜', async () => {

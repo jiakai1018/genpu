@@ -82,7 +82,7 @@ export async function getSongState(songId: string): Promise<SongState> {
   }
 }
 
-/** 回報清單（新到舊、最多 100 筆）；reports 沒有外鍵，歌名另外查再合併。 */
+/** 回報清單（新到舊、最多 100 筆）；歌名另外查再合併（0008 已補外鍵，也可改用內嵌，這裡維持兩次查詢）。 */
 export async function listReports(status: 'open' | 'resolved' = 'open'): Promise<Report[]> {
   const { data, error } = await supabase
     .from('reports')

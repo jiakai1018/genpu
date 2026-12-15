@@ -21,7 +21,7 @@ import { supabase } from '../lib/supabase'
 export const SHEET_PAGE = '/sheet.html'
 const THEME_KEY = 'genpu-theme'
 
-type Phase = 'loading' | 'ready' | 'notfound' | 'pending' | 'offline' | 'error'
+type Phase = 'loading' | 'ready' | 'notfound' | 'pending' | 'failed' | 'offline' | 'error'
 
 interface SongRow {
   sheet: SheetData | null
@@ -30,14 +30,17 @@ interface SongRow {
   youtube_id: string | null
   title: string
   artist: string
+  status: string
+  error: string | null
 }
 
-/** 資料庫的歌名、歌手和 YouTube 設定（管理者可能改過）優先於 sheet 裡的舊值。 */
+/** 資料庫的歌名、歌手和 YouTube 設定（管理者可能改過）優先於 sheet 裡的舊值。
+ *  song_id 一律用資料庫的 id：搬移來的舊樂譜存的是 S001 之類的本機編號，離線快取要用網址的 id 才查得到。 */
 function withDbFields(row: SongRow, songId: string): SheetData {
   const sheet = row.sheet as SheetData
   return sheetOnly({
     ...sheet,
-    song_id: sheet.song_id || songId,
+    song_id: songId,
     title: row.title || sheet.title,
     artist: row.artist ?? sheet.artist,
     youtube: row.youtube_id ? { id: row.youtube_id, offset: Number(row.yt_offset) || 0 } : null,
@@ -81,6 +84,7 @@ function SheetPage({ songId }: { songId: string }) {
   const [showSpinner, setShowSpinner] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [failMessage, setFailMessage] = useState('')
   const postedAudio = useRef<string | null>(null)
 
   // 1. 讀資料：快取先上，資料庫的結果到了再換
@@ -106,7 +110,7 @@ function SheetPage({ songId }: { songId: string }) {
     async function fetchFresh() {
       const { data, error } = await supabase
         .from('songs')
-        .select('sheet, audio_path, yt_offset, youtube_id, title, artist')
+        .select('sheet, audio_path, yt_offset, youtube_id, title, artist, status, error')
         .eq('id', songId)
         .maybeSingle<SongRow>()
       if (!alive) return
@@ -124,7 +128,11 @@ function SheetPage({ songId }: { songId: string }) {
         return
       }
       if (!data.sheet) {
-        setPhase(shown ? 'ready' : 'pending')
+        if (shown) setPhase('ready')
+        else if (data.status === 'failed') {
+          setFailMessage(data.error ?? '')
+          setPhase('failed')
+        } else setPhase('pending')
         return
       }
       const fresh = withDbFields(data, songId)
@@ -306,6 +314,12 @@ function SheetPage({ songId }: { songId: string }) {
         <div className="state-box">
           <p>這首歌還在轉譜中，完成後就能看譜。</p>
           <Link to="/add" className="retry">看排隊狀態</Link>
+        </div>
+      )}
+      {phase === 'failed' && (
+        <div className="state-box">
+          <p role="alert">這首歌轉譜失敗{failMessage ? `：${failMessage}` : ''}</p>
+          <Link to="/add" className="retry">重新送出或換一個影片</Link>
         </div>
       )}
       {phase === 'offline' && (
