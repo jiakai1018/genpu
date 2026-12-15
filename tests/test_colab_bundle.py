@@ -89,3 +89,19 @@ def test_notebook_defaults_to_zip_and_keeps_gradio_optional():
     install = next(src for src in sources if "lv-chordia" in src)
     assert "gradio" not in install
     assert any("pip -q install gradio" in src for src in sources)
+
+
+def test_notebook_has_no_youtube_download():
+    with open(NOTEBOOK, encoding="utf-8") as f:
+        nb = json.load(f)
+    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code").lower()
+    for word in ("yt-dlp", "yt_dlp", "youtube", "source ="):
+        assert word not in code
+
+
+def test_notebook_reuses_uploaded_zip():
+    with open(NOTEBOOK, encoding="utf-8") as f:
+        nb = json.load(f)
+    setup = next("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and 'MODE = "zip"' in "".join(c["source"]))
+    assert 'zip_name = "/content/genpu_bundle.zip"' in setup
+    assert setup.index("os.path.exists(zip_name)") < setup.index("files.upload()")
