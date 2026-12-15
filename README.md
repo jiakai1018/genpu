@@ -11,7 +11,7 @@
 多人版：受邀的朋友在手機（可加入主畫面的 PWA）登入、查譜，並貼 YouTube 連結新增歌曲，由家裡的 Windows 主機自動轉譜。下方的 Gradio 網站與加密靜態網站屬於舊版（legacy），新舊網站並行。
 
 **架構**
-- `supabase/`：帳號、曲庫、工作佇列、私人音檔；規則（RLS、額度、邀請名單）都在 Postgres（migrations 0001～0007，RPC：`submit_song`、`claim_job`、`request_job`）。
+- `supabase/`：帳號、曲庫、工作佇列、私人音檔；規則（RLS、額度、邀請名單）都在 Postgres（migrations 0001～0011，RPC：`submit_song`、`claim_job`、`request_job`）。
 - `worker/`：家裡主機的幫手程式，主動訂閱 Realtime 並每 60 秒補掃，執行 `pipeline.py` 的現有流程；主機不開任何對外入口。
 - `web/`：Vite + React PWA，部署到 Vercel；譜面用 `web/public/sheet.html`（由 `sheet_builder.py --runtime` 產生）以 iframe 嵌入。
 - `migrate_to_supabase.py`：把既有曲目搬進 Supabase。
@@ -91,7 +91,7 @@ cd web && npx vitest run            # 前端
 | `chord_postprocess.py` | 拍點與小節偵測、重複段落投票（實驗功能） |
 | `sheet_builder.py` | 產生和弦譜網頁的資料 |
 | `sheet_template.html` | 和弦譜網頁版型（播放同步、轉調、和聲上色、手機播放畫面） |
-| `ruby.py` | 注音與拼音 |
+| `ruby.py` | 注音與拼音（舊版，已不使用） |
 | `export_static.py` | 匯出加密的靜態網站並推到 GitHub |
 | `vendor/soundtouch.js` | SoundTouchJS，瀏覽器端變調不變速 |
 | `site/` | 匯出的靜態網站（每一頁都已加密） |

@@ -12,9 +12,9 @@
 | `python app.py --song S001` | 完整跑完：Demucs 分離成功；Whisper `medium` 模型（1.42G）下載並聽寫 55 句，寫入 `lyrics/S001.srt` |
 | lv-chordia 和弦辨識 | 在 WSL2 可用：調性 C 大調（信心 100%）、117 段和弦、129 BPM、小節長 1.86 秒，寫入 `chords/S001.csv` |
 | 譜面輸出 | `~/genpu-data/sheets/S001_web.html`，顯示「完成」 |
-| `torch.cuda.is_available()` 輸出 | 待填：Task 1 驗證結果（待確認） |
-| 實際使用 GPU 而非 CPU | 待填：Task 1 驗證結果（待確認） |
-| 原生 Windows 是否試過 | 待填：Task 1 驗證結果（待確認；目前視為未驗證） |
+| `torch.cuda.is_available()` 輸出 | WSL venv 內為 `True`；裝置 NVIDIA GeForce GTX 1660 Ti（Driver 596.49，`nvidia-smi` 顯示 CUDA 13.2） |
+| 實際使用 GPU 而非 CPU | 待確認：回報的 `nvidia-smi` 截圖是閒置時拍的，只看到 Xwayland 佔 969MiB；需在跑流程時再看一次 |
+| 原生 Windows 是否試過 | 尚未試過（視為未驗證） |
 
 結論：使用 WSL2 模式（`install_worker_task.ps1 -Mode Wsl`）。原生 Windows 模式的排程腳本已備好，但沒有驗證過。
 
@@ -99,7 +99,9 @@ Wsl 模式的前提：repo 在 WSL 家目錄 `~/genpu`、venv 在 `~/genpu/.venv
 - 一律使用 fp32（Whisper 與 stable-ts）。
 - 工作卡在 `processing` 超過 60 分鐘（幫手程式當掉或重開機）：下次 `claim_job()` 會自動放回佇列重跑。
 - Realtime 斷線：幫手程式會指數退避重連，並每 60 秒補掃一次佇列，不會漏工作。
-- 影片超過 600 秒會被拒絕；每人每日 5 首、同時排隊 3 首。
+- 影片超過 600 秒會被拒絕；直播、待播或查不到長度的影片也會被拒絕；每人每日 5 首、同時排隊 3 首。
+- 幫手程式的輸出寫在 `%USERPROFILE%\genpu-worker.log`（排程腳本設定，附加寫入）。
+- 已知風險：幫手程式沒有逐工作的執行時間上限，卡死的 Demucs 或 yt-dlp 會阻塞整個佇列（只有一個幫手程式）；之後建議加上 wall-clock 逾時保護。
 - 全站每日 30 首是在幫手程式領工作（`claim_job`）時才檢查，不是送出時：以台灣時間（Asia/Taipei）計算當天 processing 與 done 的 `new` 工作，超過的 `new` 工作會留在佇列，等到隔天再處理；管理者的重新辨識、重新對齊、重新轉譜不計入。
 
 ## 部署（正式環境）檢查清單
@@ -107,9 +109,10 @@ Wsl 模式的前提：repo 在 WSL 家目錄 `~/genpu`、venv 在 `~/genpu/.venv
 ### 1. Supabase
 
 - [ ] 建立正式 Supabase 專案。
-- [ ] `supabase link --project-ref <專案代號>`，再 `supabase db push`（套用 migrations 0001 到 0007）。
+- [ ] `supabase link --project-ref <專案代號>`，再 `supabase db push`（套用 migrations 0001 到 0011）。
 - [ ] Authentication → Hooks：啟用 Before User Created，指向 `public.hook_before_user_created`。
 - [ ] Authentication → Providers：只開 Email（magic link）與 Google，其他全部關閉。
+- [ ] Authentication → Email provider：保持「Confirm email」開啟，避免有人用公開的 anon key 以密碼註冊、搶佔受邀信箱。
 - [ ] Authentication → URL Configuration：Site URL 填 Vercel 網址（例如 `https://<網域>`）；Redirect URLs 白名單同時加入 `https://<網域>` 與 `https://<網域>/login`。
 - [ ] Realtime：migration 0006 已把 `public.jobs` 加入 `supabase_realtime`，到後台 Database → Replication 確認。
 - [ ] 設定自己為管理者，順序不能顛倒（Before User Created hook 會拒絕不在 `invites` 的 Email，所以一定要先加邀請）：
@@ -174,8 +177,6 @@ python sheet_builder.py --runtime web/public/sheet.html
 
 ## 已知限制與待決定
 
-- 管理者重新處理（reprocess）時，`claim_job` 會把歌曲標成 `processing`，歌曲暫時從曲庫搜尋消失。
-- 管理者改歌名後 `songs.search_text` 不會更新（需要 trigger，或重新對齊）。
 - 重新辨識和弦、重新對齊歌詞需要幫手主機上的本機中間檔，所以從 Colab 搬來的歌只能用「重新轉譜」（reprocess）。
 - 管理頁的歌曲搜尋只列出 `status=done` 的歌曲。
 - `removeInvite` 不會撤銷已經建立的帳號。
