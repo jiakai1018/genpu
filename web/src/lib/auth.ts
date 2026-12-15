@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!uid) return
     let alive = true
-    Promise.resolve(supabase.from('profiles').select('is_admin').eq('id', uid).maybeSingle())
+    Promise.resolve(supabase.from('profiles').select('is_admin').eq('user_id', uid).maybeSingle())
       .then(({ data }) => alive && setProfileState({ uid, profile: data ? { is_admin: !!data.is_admin } : null }))
       .catch(() => alive && setProfileState({ uid, profile: null }))
     return () => {

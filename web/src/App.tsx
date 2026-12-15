@@ -8,20 +8,11 @@ import { AuthProvider, captureAuthError, useSession } from './lib/auth'
 import { supabase } from './lib/supabase'
 import { FavoritesProvider } from './lib/favorites'
 import AddSong from './pages/AddSong'
+import Admin from './pages/Admin'
 import Favorites from './pages/Favorites'
 import Library from './pages/Library'
 import Login from './pages/Login'
 import Sheet from './pages/Sheet'
-
-/** 占位頁：之後的任務會換成真正的頁面。 */
-function Soon({ title }: { title: string }) {
-  return (
-    <section>
-      <h1>{title}</h1>
-      <p className="muted">建置中</p>
-    </section>
-  )
-}
 
 /** 一般頁面的外殼：頂列（登出）＋內容＋底部分頁。譜面頁是全螢幕子頁，不套外殼。 */
 function Shell() {
@@ -61,7 +52,7 @@ function Shell() {
 /** 管理頁守衛：非管理者回首頁（真正的權限仍由資料庫 RLS 把關）。 */
 function AdminOnly() {
   const { profile } = useSession()
-  return profile?.is_admin ? <Soon title="管理" /> : <Navigate to="/" replace />
+  return profile?.is_admin ? <Admin /> : <Navigate to="/" replace />
 }
 
 export function AppRoutes() {
