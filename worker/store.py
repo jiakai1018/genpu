@@ -14,7 +14,10 @@ class Store(Protocol):
     def download_audio(self, song_id, dest: Path) -> Path: ...
     def upload_audio(self, song_id, path: Path) -> str: ...
     def finish(self, job: dict, song_fields: dict) -> None: ...
-    def fail(self, job: dict, message: str) -> None: ...
+    def fail(self, job: dict, message: str) -> None:
+        """job 設為 failed 並寫入 error；new 工作同時把 song 設為 failed。
+        其他種類且 song 已有 sheet 時，song 恢復成 done，不寫 songs.error。"""
+        ...
 
 
 def _now():
@@ -66,5 +69,11 @@ class SupabaseStore:
     def fail(self, job, message):
         self.client.table("jobs").update({"status": "failed", "error": message, "finished_at": _now()}) \
             .eq("id", job["id"]).execute()
-        self.client.table("songs").update({"status": "failed", "error": message}) \
-            .eq("id", str(job["song_id"])).execute()
+        songs = self.client.table("songs")
+        if job.get("kind") != "new":
+            # 重辨和弦、重新對齊失敗：已經有譜就保留，歌曲恢復成 done，錯誤只記在工作上
+            row = songs.select("sheet").eq("id", str(job["song_id"])).single().execute().data
+            if row and row.get("sheet") is not None:
+                songs.update({"status": "done"}).eq("id", str(job["song_id"])).execute()
+                return
+        songs.update({"status": "failed", "error": message}).eq("id", str(job["song_id"])).execute()

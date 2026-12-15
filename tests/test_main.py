@@ -81,3 +81,37 @@ def test_main_importable_without_supabase():
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                        cwd=__import__("os").path.dirname(__import__("os").path.dirname(__file__)))
     assert r.returncode == 0, r.stderr
+
+
+def _run_listener(outcomes, healthy_s=30):
+    """outcomes：每次連線撐多少秒（None 表示丟例外）。回傳每次重連前的等待秒數。"""
+    now = [0.0]
+    delays, it = [], iter(outcomes)
+
+    def listen_once():
+        length = next(it, "end")
+        if length == "end":
+            raise StopIteration
+        if length is None:
+            raise ConnectionError("x")
+        now[0] += length
+
+    def sleep(d):
+        delays.append(d)
+        if len(delays) >= len(outcomes):
+            stop.set()
+
+    stop = threading.Event()
+    main.listen_realtime("u", "k", None, stop, listen_once=listen_once, healthy_s=healthy_s,
+                         clock=lambda: now[0], sleep=sleep)
+    return delays
+
+
+def test_listen_backoff_grows_on_rapid_failures_and_caps():
+    delays = _run_listener([0.1] * 4 + [None] * 5)
+    assert delays == [1, 2, 4, 8, 16, 32, 60, 60, 60]
+
+
+def test_listen_backoff_resets_after_healthy_session():
+    delays = _run_listener([0.1, 0.1, 0.1, 100, 0.1])
+    assert delays == [1, 2, 4, 1, 2]

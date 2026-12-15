@@ -1,6 +1,7 @@
 """工作執行器：依工作種類跑現有流程，結束後一定清掉暫存音訊。"""
 import os
 import shutil
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -23,7 +24,9 @@ def audio_files(song_id, data_dir):
     return list(dict.fromkeys(found))
 
 
-def _cleanup(song_id, data_dir):
+def _cleanup(song_id, data_dir, extra_dirs=()):
+    for extra in extra_dirs:
+        shutil.rmtree(extra, ignore_errors=True)
     for path in audio_files(song_id, data_dir):
         try:
             if path.is_dir():
@@ -88,7 +91,7 @@ def _sheet_fields(song_id, data_dir, title, artist):
     return fields, data, audio
 
 
-def _run_new(job, store, data_dir, song_id, prog):
+def _run_new(job, store, data_dir, song_id, prog, temp_dirs):
     song = store.get_song(song_id)
     params = job.get("params") or {}
     video_id = song.get("youtube_id")
@@ -99,8 +102,12 @@ def _run_new(job, store, data_dir, song_id, prog):
     prog.to("下載音訊")
     audio_dir = Path(data_dir) / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
-    path = youtube.download_audio(video_id, audio_dir)
-    path = _rename_to_song_id(path, song_id)
+    tmp_root = Path(data_dir) / "tmp"
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f"job{job['id']}_", dir=tmp_root))
+    temp_dirs.append(tmp_dir)
+    path = youtube.download_audio(video_id, tmp_dir)
+    path = _rename_to_song_id(path, song_id, audio_dir)
     library.register_song(song_id, str(path), title, artist, youtube=video_id, yt_offset=0, data_dir=str(data_dir))
     prog.to("分離人聲與伴奏")
     pipeline.process_song(song_id, auto_lyrics=True, progress=prog.callback)
@@ -118,19 +125,34 @@ def _duration(info):
     return int(round(value)) if value else None
 
 
-def _rename_to_song_id(path, song_id):
-    """下載檔以影片 ID 命名；改成歌曲編號，清理和 audio_files() 才找得到。"""
+def _rename_to_song_id(path, song_id, audio_dir):
+    """下載檔以影片 ID 命名，放在暫存目錄；搬進 audio/ 並改成歌曲編號，清理和 audio_files() 才找得到。"""
     path = Path(path)
-    target = path.with_name(song_id + path.suffix)
-    if target != path:
-        os.replace(path, target)
+    target = Path(audio_dir) / (song_id + path.suffix)
+    os.replace(path, target)
     return target
 
 
+def _require_local(kind, song_id, data_dir):
+    """重辨和弦／重新對齊要用先前存在本機的中介檔；缺了就在做任何事之前失敗，避免覆蓋好的譜。"""
+    data_dir = Path(data_dir)
+    lyrics = [data_dir / "lyrics" / f"{song_id}_words.json", data_dir / "lyrics" / f"{song_id}.srt"]
+    chords = [data_dir / "chords" / f"{song_id}.csv"]
+    if kind == "rechord":
+        ok = any(p.exists() for p in lyrics)
+    elif kind == "realign":
+        ok = all(p.exists() for p in chords)
+    else:
+        ok = True
+    if not ok:
+        raise JobError("找不到這首歌先前的歌詞/和弦資料，請改用重新轉譜")
+
+
 def _run_existing(job, store, data_dir, song_id, prog):
+    kind = job["kind"]
+    _require_local(kind, song_id, data_dir)
     song = store.get_song(song_id)
     params = job.get("params") or {}
-    kind = job["kind"]
     prog.to("下載音訊")
     path = _fetch_from_storage(store, song_id, data_dir)
     _prepare_song(song_id, song, data_dir, path, song.get("youtube_id") or "")
@@ -156,9 +178,10 @@ def run_job(job, store, data_dir):
     data_dir = Path(data_dir)
     song_id = str(job["song_id"])
     prog = _Progress(store, job)
+    temp_dirs = []
     try:
         if job["kind"] == "new":
-            fields = _run_new(job, store, data_dir, song_id, prog)
+            fields = _run_new(job, store, data_dir, song_id, prog, temp_dirs)
         else:
             fields = _run_existing(job, store, data_dir, song_id, prog)
         store.finish(job, fields)
@@ -168,4 +191,4 @@ def run_job(job, store, data_dir):
         traceback.print_exc()
         store.fail(job, "處理失敗：" + type(error).__name__)
     finally:
-        _cleanup(song_id, data_dir)
+        _cleanup(song_id, data_dir, temp_dirs)

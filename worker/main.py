@@ -5,12 +5,14 @@
 import asyncio
 import os
 import threading
+import time
 import traceback
 from pathlib import Path
 
 from worker.runner import run_job
 
 MAX_BACKOFF_S = 60
+HEALTHY_S = 30
 
 
 def serve(store, data_dir, wake, sweep_s=60, stop=None):
@@ -43,18 +45,18 @@ async def _listen_once(url, key, wake):
     """訂閱 jobs 的 INSERT 事件，直到連線中斷（回傳）或出錯（拋例外）。"""
     from supabase import acreate_client
     client = await acreate_client(url, key)
-    broken = asyncio.Event()
-
-    def on_status(status, error=None):
-        name = str(getattr(status, "name", status)).upper()
-        if any(word in name for word in ("CLOSED", "ERROR", "TIMED_OUT")):
-            broken.set()
-
-    channel = client.channel("genpu-jobs")
-    channel.on_postgres_changes("INSERT", lambda payload: wake.set(), table="jobs", schema="public")
-    await channel.subscribe(on_status)
-    wake.set()
     try:
+        broken = asyncio.Event()
+
+        def on_status(status, error=None):
+            name = str(getattr(status, "name", status)).upper()
+            if any(word in name for word in ("CLOSED", "ERROR", "TIMED_OUT")):
+                broken.set()
+
+        channel = client.channel("genpu-jobs")
+        channel.on_postgres_changes("INSERT", lambda payload: wake.set(), table="jobs", schema="public")
+        await channel.subscribe(on_status)
+        wake.set()
         await broken.wait()
     finally:
         try:
@@ -63,21 +65,24 @@ async def _listen_once(url, key, wake):
             pass
 
 
-def listen_realtime(url, key, wake, stop=None):
-    """斷線自動重連，間隔指數退避、最長 60 秒。會一直跑，要放在背景執行緒。"""
+def listen_realtime(url, key, wake, stop=None, listen_once=None, healthy_s=HEALTHY_S,
+                    clock=time.monotonic, sleep=None):
+    """斷線自動重連，間隔指數退避、最長 60 秒。連線撐過 healthy_s 秒才重設退避。
+    會一直跑，要放在背景執行緒。listen_once、clock、sleep 可替換以便測試。"""
+    listen_once = listen_once or (lambda: asyncio.run(_listen_once(url, key, wake)))
+    sleep = sleep or (lambda d: stop.wait(d) if stop is not None else threading.Event().wait(d))
     delays = backoff_delays()
     while stop is None or not stop.is_set():
+        started = clock()
         try:
-            asyncio.run(_listen_once(url, key, wake))
-            delays = backoff_delays()
+            listen_once()
         except Exception as error:
             print(f"[realtime] 連線失敗：{type(error).__name__}")
+        if clock() - started >= healthy_s:
+            delays = backoff_delays()
         delay = next(delays)
         print(f"[realtime] {delay} 秒後重連")
-        if stop is not None:
-            stop.wait(delay)
-        else:
-            threading.Event().wait(delay)
+        sleep(delay)
 
 
 def main():

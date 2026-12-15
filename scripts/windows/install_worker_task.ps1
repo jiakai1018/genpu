@@ -31,7 +31,7 @@ if ($Mode -eq "Native") {
     # WSL2：幫手程式是長時間執行的程序，它在跑的時候 WSL 不會被自動關閉，所以不需另外保活。
     # 環境變數：用 WSLENV 無法帶入檔案內容，所以在 bash 裡自己 source；env 檔放在 WSL 的家目錄。
     $WslEnv = "`$(wslpath '$EnvFile')"
-    $Bash = "set -a; source $WslEnv; set +a; cd ~/genpu && source .venv/bin/activate && python -m worker.main"
+    $Bash = "set -a; source <(tr -d '\r' < $WslEnv); set +a; cd ~/genpu && source .venv/bin/activate && python -m worker.main"
     $Action = New-ScheduledTaskAction -Execute "wsl.exe" -Argument "-e bash -lc `"$Bash`""
 }
 

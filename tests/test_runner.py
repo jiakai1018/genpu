@@ -119,8 +119,16 @@ def test_too_long(env, monkeypatch):
     assert calls["yt_download"] == 0
 
 
+def _local_data(tmp):
+    (tmp / "lyrics").mkdir(exist_ok=True)
+    (tmp / "lyrics" / f"{SONG}_words.json").write_text("[]")
+    (tmp / "chords").mkdir(exist_ok=True)
+    (tmp / "chords" / f"{SONG}.csv").write_text("x")
+
+
 def test_rechord_uses_storage_audio(env):
     tmp, calls = env
+    _local_data(tmp)
     store = FakeStore({"id": SONG, "youtube_id": None, "title": "T", "artist": "A"})
     runner.run_job(job("rechord", method="deep", use_vote=True), store, tmp)
     assert calls["yt_download"] == 0 and store.downloads == [SONG]
@@ -132,6 +140,7 @@ def test_rechord_uses_storage_audio(env):
 
 def test_realign_finds_lyrics_when_empty(env):
     tmp, calls = env
+    _local_data(tmp)
     store = FakeStore({"id": SONG, "youtube_id": None, "title": "T", "artist": "A"})
     runner.run_job(job("realign", lyrics="", model_size=""), store, tmp)
     assert calls["lyrics"] == [(SONG, "找到的歌詞", str(tmp), "medium")]
@@ -166,3 +175,47 @@ def test_jobs_error_message_passthrough(env, monkeypatch):
     store = FakeStore()
     runner.run_job(job(), store, tmp)
     assert store.failed == "下載失敗：x"
+
+
+def _poison_finish(store):
+    def boom(*a, **k):
+        raise AssertionError("finish 不該被呼叫")
+    store.finish = boom
+
+
+def test_partial_download_cleaned_on_failure(env, monkeypatch):
+    tmp, _ = env
+
+    def partial_then_raise(video_id, out_dir):
+        Path(out_dir, f"{video_id}.webm.part").write_bytes(b"y")
+        Path(out_dir, f"{video_id}.f251.webm").write_bytes(b"y")
+        raise RuntimeError("斷線")
+
+    monkeypatch.setattr(youtube, "download_audio", partial_then_raise)
+    store = FakeStore()
+    runner.run_job(job(), store, tmp)
+    assert store.failed == "處理失敗：RuntimeError"
+    assert [p for p in tmp.rglob("*") if p.is_file()] == []
+    assert runner.audio_files(SONG, tmp) == []
+
+
+def test_rechord_missing_lyrics_fails_without_overwrite(env):
+    tmp, calls = env
+    (tmp / "chords").mkdir()
+    (tmp / "chords" / f"{SONG}.csv").write_text("x")
+    store = FakeStore({"id": SONG, "youtube_id": None, "title": "T", "artist": "A"})
+    _poison_finish(store)
+    runner.run_job(job("rechord", method="deep"), store, tmp)
+    assert store.failed == "找不到這首歌先前的歌詞/和弦資料，請改用重新轉譜"
+    assert store.downloads == [] and calls["chords"] == []
+
+
+def test_realign_missing_chords_fails_without_overwrite(env):
+    tmp, calls = env
+    (tmp / "lyrics").mkdir()
+    (tmp / "lyrics" / f"{SONG}_words.json").write_text("[]")
+    store = FakeStore({"id": SONG, "youtube_id": None, "title": "T", "artist": "A"})
+    _poison_finish(store)
+    runner.run_job(job("realign", lyrics="歌詞"), store, tmp)
+    assert store.failed == "找不到這首歌先前的歌詞/和弦資料，請改用重新轉譜"
+    assert store.downloads == [] and calls["lyrics"] == []
