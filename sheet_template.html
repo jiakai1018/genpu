@@ -75,8 +75,6 @@
   .video .frame { position: absolute; inset: 0; background: #000; border-radius: 12px; overflow: hidden; }
   .video .frame > * { position: absolute; inset: 0; width: 100%; height: 100%; }
   .video .sync { font-size: 14px; color: var(--muted); }
-  .video .sync p { margin: 0 0 10px; }
-  .video .sync .row2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .video .note { font-size: 12px; color: var(--faint); margin-top: 8px; }
   #ytError { color: var(--out); font-size: 13px; margin-top: 8px; }
   @media (max-width: 640px) { .video.show { grid-template-columns: 1fr; } }
@@ -125,10 +123,6 @@
   .video .frame.pip { position: fixed; inset: auto 18px 70px auto; width: 280px; height: auto; z-index: 24; aspect-ratio: 16 / 9;
                       box-shadow: 0 10px 30px rgba(0,0,0,.3); }
   @media (max-width: 560px) { .video .frame.pip { width: 200px; inset: auto 10px 64px auto; } }
-  /* 注音／拼音：放在每個字下方 */
-  #sheet.ruby .cell { margin-right: .14em; }
-  .cell .zy { display: none; font-size: .36em; line-height: 1.25; color: var(--muted); text-align: center; letter-spacing: 0; white-space: nowrap; }
-  #sheet.ruby .cell .zy { display: block; }
   /* 和弦按法切換 */
   .diagram.multi { cursor: pointer; }
   .diagram .alt { font-size: 10px; color: var(--faint); margin-top: 2px; }
@@ -196,7 +190,6 @@
   #np .ln.cur .cell .ch { color: var(--np-accent); }
   #np .ln .cell.sung .tx { color: inherit; }
   #np .ln .ch.now { background: var(--np-ink); color: var(--np-bg) !important; }
-  #np .ln .zy { display: none !important; }
   #np .ln .inst { font-size: 1em; }
   #np .ctrl { margin-top: 10px; }
   #np input[type=range] { width: 100%; accent-color: var(--np-ink); margin: 0; }
@@ -256,10 +249,6 @@
     <div class="item"><span data-why="在和弦前標出「|」小節線；小節內沒換和弦時會淡色重複。">小節線</span><button class="switch" id="bars" aria-label="小節線"></button></div>
     <div class="item"><span data-why="把 Cmaj7、Am7、G/B 這類和弦簡化成三和弦，初學者比較好彈。">簡易和弦</span><button class="switch" id="simple" aria-label="簡易和弦"></button></div>
     <div class="item"><span data-why="播放時自動捲到正在唱的那一句。自己滑動時會暫停 6 秒。">跟著捲動</span><button class="switch" id="follow" aria-label="跟著捲動"></button></div>
-    <div class="item"><span data-why="歌詞亮起的時間比聲音早或晚時，用這裡微調。">歌詞時間</span><span class="ctrl"><button id="earlier">提早</button><span class="value" id="offset">+0.3s</span><button id="later">延後</button></span></div>
-    <div class="item"><span data-why="在歌詞下方顯示注音或拼音（自動判斷，多音字偶爾會錯）。">注音／拼音</span><span class="ctrl"><select id="ruby">
-      <option value="off">不顯示</option><option value="zhuyin">注音</option><option value="pinyin">拼音</option>
-    </select></span></div>
     <div class="item"><span>字體大小</span><span class="ctrl"><button class="icon" id="smaller">A−</button><button class="icon" id="bigger">A＋</button></span></div>
     <div class="item"><span>外觀</span><span class="ctrl"><select id="theme">
       <option value="auto">跟隨系統</option><option value="light">淺色</option><option value="dark">深色</option>
@@ -273,14 +262,7 @@
 <section class="video" id="video">
   <div class="holder"><div class="frame" id="ytFrame"><div id="ytPlayer"></div></div></div>
   <div class="sync">
-    <p><b>對齊 YouTube</b>：影片的開頭常和音檔不一樣長。播放影片，在<b>第一句歌詞開始唱的瞬間</b>按下面的按鈕。</p>
-    <div class="row2">
-      <button id="tapSync">第一句開始唱了！</button>
-      <button class="icon" id="ytEarlier" aria-label="影片提早 0.1 秒">−</button>
-      <span class="value" id="ytOffset">0.0s</span>
-      <button class="icon" id="ytLater" aria-label="影片延後 0.1 秒">＋</button>
-    </div>
-    <div class="note" id="ytNote">YouTube 無法變調：轉調時只改和弦名稱。對齊結果會記在這台裝置；要讓每個人都用同一個值，把秒數填到網站的「YouTube 設定」。</div>
+    <div class="note" id="ytNote">YouTube 無法變調：轉調時只改和弦名稱；要讓聲音跟著變調，請切到「音檔」。歌詞和影片對不準時，請回報給管理者。</div>
     <div id="ytError"></div>
   </div>
 </section>
@@ -295,8 +277,8 @@
   <ul>
     <li>按 ▶ 播放，正在唱的那句會亮起、唱到的字變色；<b>點任何一句</b>就從那裡開始播。</li>
     <li>上方的段落按鈕（主歌、副歌…）可以直接跳過去。</li>
-    <li>「音檔／YouTube」切換聲音來源。YouTube 第一次用時，在第一句開始唱的瞬間按「第一句開始唱了！」對齊。</li>
-    <li>⚙ 設定裡可以放慢速度、調歌詞時間、放大字、切換深色模式。</li>
+    <li>「音檔／YouTube」切換聲音來源。</li>
+    <li>⚙ 設定裡可以放慢速度、放大字、切換深色模式。</li>
   </ul>
   <h3>和弦</h3>
   <ul>
@@ -361,7 +343,9 @@
 
 <script>/*__SOUNDTOUCH__*/</script>
 <script>
-const SONG = __SONG_DATA__;
+// 由 Python 產生的舊版網頁（app.py --song、匯出）這裡直接是樂譜資料；
+// 網站用的執行時版本（web/public/sheet.html）這裡是 null，等外層頁面用 postMessage 傳 genpu:load 進來。
+let SONG = __SONG_DATA__;
 
 const SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const FLAT  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
@@ -396,20 +380,30 @@ const A_FORM = {maj:[-1,0,2,2,2,0], min:[-1,0,2,2,1,0], "7":[-1,0,2,0,2,0], min7
 const $ = id => document.getElementById(id);
 const mod = n => ((n % 12) + 12) % 12;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const HAS_AUDIO = !!$("player").getAttribute("src");
-const HAS_YT = !!(SONG.youtube && SONG.youtube.id);
+let HAS_AUDIO = false, HAS_YT = false;
 
+// offset：內建的歌詞提前量（+0.3 秒），使用者不能調整；ytOffset 只來自樂譜資料（管理者設定的 songs.yt_offset）
 const state = {transpose: 0, capo: 0, simple: false, size: 22, follow: true, offset: 0.3,
-               labelMode: "chord", ruby: "off", color: false, speed: 1, pitchOn: true, bars: true,
-               source: HAS_AUDIO ? "audio" : "yt", ytOffset: HAS_YT ? (SONG.youtube.offset || 0) : 0};
-const STORE_KEY = "sheet-" + SONG.song_id + "-" + SONG.title;
-const KEEP = ["offset", "labelMode", "ruby", "color", "pitchOn", "bars", "follow", "simple", "source", "ytOffset"];
-try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-  for (const k of KEEP) if (k in saved) state[k] = saved[k];
-} catch (e) {}
-if (state.source === "yt" && !HAS_YT) state.source = "audio";
-if (state.source === "audio" && !HAS_AUDIO) state.source = "yt";
+               labelMode: "chord", color: false, speed: 1, pitchOn: true, bars: true,
+               source: "audio", ytOffset: 0};
+let STORE_KEY = "";
+let savedSource = null;
+const KEEP = ["labelMode", "color", "pitchOn", "bars", "follow", "simple", "source"];
+/** 依目前的 SONG 與音檔決定播放來源，並讀回這首歌在這台裝置上的設定（init 時呼叫）。 */
+function loadSongState() {
+  HAS_AUDIO = !!$("player").getAttribute("src");
+  HAS_YT = !!(SONG.youtube && SONG.youtube.id);
+  state.source = HAS_AUDIO ? "audio" : "yt";
+  state.ytOffset = HAS_YT ? (+SONG.youtube.offset || 0) : 0;
+  STORE_KEY = "sheet-" + SONG.song_id + "-" + SONG.title;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    for (const k of KEEP) if (k in saved) state[k] = saved[k];
+    savedSource = saved.source || null;
+  } catch (e) {}
+  if (state.source === "yt" && !HAS_YT) state.source = "audio";
+  if (state.source === "audio" && !HAS_AUDIO) state.source = "yt";
+}
 function remember() {
   try { const out = {}; for (const k of KEEP) out[k] = state[k]; localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (e) {}
 }
@@ -577,6 +571,8 @@ const player = {
     this.audio = $("player");
     this.audio.addEventListener("ended", () => { this.playing = false; updateTransport(); });
     this.audio.addEventListener("loadedmetadata", () => updateTransport());
+    // 音檔讀不到（例如臨時網址過期）→ 通知外層頁面換一個新網址
+    this.audio.addEventListener("error", () => { if (this.audio.getAttribute("src")) toParent({type: "genpu:audio-error"}); });
   },
   isYT() { return state.source === "yt"; },
   wantShift() { return state.pitchOn && state.transpose !== 0 && !!window.SoundTouchLib; },
@@ -601,13 +597,20 @@ const player = {
         this.ctx = this.ctx || new Ctx();
         this.gain = this.gain || this.ctx.createGain();
         this.gain.connect(this.ctx.destination);
-        const data = await (await fetch(this.audio.currentSrc || this.audio.src)).arrayBuffer();
+        const response = await fetch(this.audio.currentSrc || this.audio.src);
+        if (!response.ok) {
+          // 臨時網址過期：請外層換新網址，之後再按播放可以重試
+          toParent({type: "genpu:audio-error"});
+          throw Object.assign(new Error("audio " + response.status), {expired: true});
+        }
+        const data = await response.arrayBuffer();
         this.buffer = await new Promise((ok, fail) => this.ctx.decodeAudioData(data, ok, fail));
         this.shifter = new SoundTouchLib.PitchShifter(this.ctx, this.buffer, 4096, () => {
           this.shifter.disconnect(); this.playing = false; updateTransport();
         });
         return this.buffer;
       })();
+      this.loading.catch(() => { this.loading = null; });
     }
     return this.loading;
   },
@@ -628,9 +631,12 @@ const player = {
     if (this.wantShift()) {
       setEngine(this.buffer ? "" : "準備變調中…");
       try { await this.ensureBuffer(); } catch (e) {
+        if (e && e.expired) { setEngine("音檔連線逾時，正在重新連線，請稍後再按一次播放"); return; }
         setEngine("這個瀏覽器無法變調，改用原調播放");
         state.pitchOn = false; syncSwitches(); return this.play(t);
       }
+      // 解碼期間已經轉回原調（或換成 YouTube）：refresh() 已處理好，不要再把正在播的音檔停掉
+      if (!this.wantShift() || this.isYT()) { setEngine(""); return; }
       if (this.ctx.state === "suspended") await this.ctx.resume();
       this.audio.pause();
       this.mode = "shift";
@@ -704,7 +710,6 @@ function showSource() {
   $("source").style.display = HAS_AUDIO && HAS_YT ? "" : "none";
   $("source").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.src === state.source));
   $("video").classList.toggle("show", state.source === "yt");
-  $("ytOffset").textContent = (state.ytOffset >= 0 ? "+" : "") + state.ytOffset.toFixed(1) + "s";
   setEngine(state.source === "yt" && state.transpose ? "YouTube 無法變調：只轉和弦名稱" : "");
 }
 
@@ -777,13 +782,12 @@ function renderSheet() {
       if (c.chord) { const a = chordAttrs(c.chord);
         ch = `<span class="ch${c.carry ? " carry" : ""}${c.barcarry ? " bc" : ""}${a.cls}"${a.data} data-t="${c.carry ? row.start : c.t}">${bar}${labelHTML(c.chord)}</span>`; }
       else if (bar) ch = `<span class="ch">${bar}</span>`;
-      const ruby = state.ruby === "pinyin" ? c.py : c.zy;
-      return `<span class="cell" data-t="${c.t}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span>${ruby ? `<span class="zy">${esc(ruby)}</span>` : ""}</span>`;
+      return `<span class="cell" data-t="${c.t}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span></span>`;
     }).join("");
     return head + `<div class="lyric">${cells}</div></div>`;
   }).join("");
   $("sheet").innerHTML = html || "<p>沒有辨識到歌詞或和弦。</p>";
-  $("sheet").className = (state.labelMode === "both" ? "both " : "") + (state.bars ? "" : "nobars") + (state.ruby !== "off" ? " ruby" : "");
+  $("sheet").className = (state.labelMode === "both" ? "both " : "") + (state.bars ? "" : "nobars");
   $("sheet").style.fontSize = state.size + "px";
   spaceChords();
   rowEls = [...document.querySelectorAll(".row")];
@@ -877,7 +881,7 @@ function npBars() {
   }
   return out;
 }
-const NP_BARS = npBars();
+let NP_BARS = [];   // init 時依樂譜資料算好
 function chordsIn(s, e) {
   const names = [];
   for (const it of SONG.timeline) {
@@ -955,8 +959,11 @@ function npOpen(open) {
   if (open) { npColors(); np.row = -2; npUpdate(true); }
 }
 function npCover() { $("miniCover").textContent = SONG.key ? keyLabel(state.transpose) : "♪"; }
+let mobileReady = false;
 function setupMobilePlayer() {
-  if (!HAS_AUDIO && !HAS_YT) return;
+  // 可能在之後才拿到音檔時再呼叫一次，所以只做一次
+  if (mobileReady || (!HAS_AUDIO && !HAS_YT)) return;
+  mobileReady = true;
   const mq = window.matchMedia("(max-width: 640px)");
   const apply = () => { document.body.classList.toggle("mobile-player", mq.matches); if (!mq.matches) npOpen(false); npUpdate(true); };
   if (mq.addEventListener) mq.addEventListener("change", apply); else mq.addListener(apply);
@@ -1024,7 +1031,7 @@ function currentTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"
 function applyTheme(value) {
   if (value === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = value;
   if ($("theme")) $("theme").value = value;
-  if (typeof npColors === "function") npColors();
+  if (SONG && typeof npColors === "function") npColors();   // 還沒收到樂譜資料時不用算播放畫面的配色
 }
 function setTheme(value) {
   try { localStorage.setItem(THEME_KEY, value); } catch (e) {}
@@ -1042,11 +1049,10 @@ function toggle(id, key, after) {
 }
 
 function init() {
+  loadSongState();
+  NP_BARS = npBars();
   player.init();
   for (let c = 0; c <= 9; c++) $("capo").insertAdjacentHTML("beforeend", `<option value="${c}">${c}</option>`);
-  const showOffset = () => { $("offset").textContent = (state.offset >= 0 ? "+" : "") + state.offset.toFixed(1) + "s"; remember(); tick(true); };
-  $("earlier").onclick = () => { state.offset = Math.round((state.offset + 0.1) * 10) / 10; showOffset(); };
-  $("later").onclick = () => { state.offset = Math.round((state.offset - 0.1) * 10) / 10; showOffset(); };
   $("play").onclick = () => player.isPlaying() ? player.pause() : player.play();
   $("seek").addEventListener("input", () => { seeking = true; $("clock").textContent = `${fmt($("seek").value / 100 * player.duration())} / ${fmt(player.duration())}`; });
   $("seek").addEventListener("change", () => { seeking = false; player.seek($("seek").value / 100 * player.duration()); });
@@ -1068,8 +1074,6 @@ function init() {
   $("bigger").onclick = () => { state.size = Math.min(40, state.size + 2); renderSheet(); tick(true); };
   $("smaller").onclick = () => { state.size = Math.max(14, state.size - 2); renderSheet(); tick(true); };
   $("print").onclick = () => window.print();
-  $("ruby").value = state.ruby;
-  $("ruby").onchange = e => { state.ruby = e.target.value; remember(); renderSheet(); tick(true); };
   const HELP_KEY = "genpu-help-seen";
   const openHelp = () => $("help").classList.add("open");
   const closeHelp = () => { $("help").classList.remove("open"); try { localStorage.setItem(HELP_KEY, "1"); } catch (e) {} };
@@ -1080,11 +1084,6 @@ function init() {
   $("theme").onchange = e => setTheme(e.target.value);
 
   $("source").querySelectorAll("button").forEach(b => b.onclick = () => player.switchSource(b.dataset.src));
-  const firstLyric = (SONG.rows.find(r => r.type === "lyric") || SONG.rows[0] || {start: 0}).start;
-  const setYtOffset = v => { state.ytOffset = Math.round(v * 10) / 10; remember(); showSource(); tick(true); };
-  $("tapSync").onclick = () => { if (yt.ready) setYtOffset(yt.player.getCurrentTime() - firstLyric); };
-  $("ytEarlier").onclick = () => setYtOffset(state.ytOffset - 0.1);
-  $("ytLater").onclick = () => setYtOffset(state.ytOffset + 0.1);
 
   document.addEventListener("mouseover", e => showTip(e.target.closest("[data-why]"), e.clientX, e.clientY));
   document.addEventListener("click", e => { const el = e.target.closest("[data-why]"); if (el) showTip(el, e.clientX, e.clientY); });
@@ -1104,11 +1103,61 @@ function init() {
   applyTheme(currentTheme());
   showSource();
   if (state.source === "yt") yt.load();
-  showOffset();
   renderAll();
   setupMobilePlayer();
 }
-init();
+
+/* ---------- 和外層頁面（React 譜面頁）溝通：只接受同源、而且是父頁面送來的訊息 ---------- */
+function toParent(msg) {
+  if (window.parent === window) return;
+  try { window.parent.postMessage(msg, location.origin); } catch (e) {}
+}
+/** 換成新的音檔網址（臨時網址快過期時），保留播放位置和播放狀態。 */
+function swapAudio(url) {
+  const audio = $("player");
+  if (!url || audio.getAttribute("src") === url) return;
+  const had = HAS_AUDIO;
+  // 變調模式播放的是已解碼的資料，換網址不影響；原生播放要記下位置再接回去
+  const native = had && player.mode === "native" && !player.isYT();
+  const t = native ? audio.currentTime : 0, was = native && !audio.paused;
+  audio.setAttribute("src", url);
+  if (native) {
+    audio.addEventListener("loadedmetadata", () => {
+      audio.currentTime = t; audio.playbackRate = state.speed;
+      if (was) audio.play().catch(() => {});
+      updateTransport();
+    }, {once: true});
+  }
+  if (!had) {
+    // 原本沒有音檔（例如先顯示快取的譜）→ 現在多了「音檔」來源
+    HAS_AUDIO = true;
+    document.querySelector(".transport").style.display = "";
+    if (!HAS_YT || (savedSource === "audio" && !player.isPlaying())) {
+      if (state.source === "audio") showSource(); else player.switchSource("audio");
+    } else showSource();
+    setupMobilePlayer();
+    updateTransport();
+  }
+}
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || e.source !== window.parent) return;
+  const msg = e.data || {};
+  if (msg.type === "genpu:load") {
+    // 只接受第一份資料；要換歌時外層會重新載入整個 iframe
+    if (SONG || !msg.song || !Array.isArray(msg.song.rows)) return;
+    SONG = msg.song;
+    if (typeof msg.audioUrl === "string" && msg.audioUrl) $("player").setAttribute("src", msg.audioUrl);
+    document.title = SONG.title + (SONG.artist ? " - " + SONG.artist : "");
+    init();
+  } else if (msg.type === "genpu:audio") {
+    if (SONG && typeof msg.audioUrl === "string") swapAudio(msg.audioUrl);
+  } else if (msg.type === "genpu:theme") {
+    if (["light", "dark", "auto"].includes(msg.theme)) applyTheme(msg.theme);
+  }
+});
+if (SONG) init();
+else applyTheme(currentTheme());
+toParent({type: "genpu:ready"});
 </script>
 </body>
 </html>

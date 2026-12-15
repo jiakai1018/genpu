@@ -384,21 +384,41 @@ def write_final_csv(song_id, rows, key, data_dir):
     return path
 
 
-def write_page(data, audio_src, out, head="", top=""):
-    """S001.html 把音檔包在網頁裡（下載後離線可播）；S001_web.html 從網站串流音檔（手機上比較順）。"""
+def fill_template(title, song_js, audio_src, head="", top=""):
+    """把模板的佔位字填好並回傳 HTML：song_js 是放進 `let SONG = …;` 的 JavaScript 字面值。"""
     with open(TEMPLATE, encoding="utf-8") as f:
         html = f.read()
-    html = html.replace("__TITLE__", f"{data['title']} - {data['artist']}")
-    html = html.replace("__SONG_DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+    html = html.replace("__TITLE__", title)
+    html = html.replace("__SONG_DATA__", song_js)
     html = html.replace("__AUDIO_SRC__", audio_src)
     html = html.replace("<!--__HEAD__-->", head).replace("<!--__TOP__-->", top)
     with open(TOKENS, encoding="utf-8") as f:
         html = html.replace("/*__TOKENS__*/", f.read())
     with open(SOUNDTOUCH, encoding="utf-8") as f:
         html = html.replace("/*__SOUNDTOUCH__*/", f.read().replace("</script", "<\\/script"))
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    return html
+
+
+def save_html(html, out):
+    folder = os.path.dirname(out)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
+
+
+def write_page(data, audio_src, out, head="", top=""):
+    """S001.html 把音檔包在網頁裡（下載後離線可播）；S001_web.html 從網站串流音檔（手機上比較順）。"""
+    song_js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    save_html(fill_template(f"{data['title']} - {data['artist']}", song_js, audio_src, head, top), out)
+
+
+def write_runtime_page(out):
+    """
+    執行時載入版（web/public/sheet.html）：不含任何歌曲資料與音檔，
+    由外層 React 頁面用 postMessage 傳入 genpu:load（樂譜資料＋音檔臨時網址）後才初始化。
+    """
+    save_html(fill_template("跟譜", "null", ""), out)
 
 
 def web_path(song_id, data_dir):
@@ -505,4 +525,9 @@ def build_offline(song_id, data_dir="data"):
 
 if __name__ == "__main__":
     import sys
-    print(build_sheet(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "data"))
+    if len(sys.argv) == 3 and sys.argv[1] == "--runtime":
+        # python sheet_builder.py --runtime web/public/sheet.html
+        write_runtime_page(sys.argv[2])
+        print(sys.argv[2])
+    else:
+        print(build_sheet(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "data"))
