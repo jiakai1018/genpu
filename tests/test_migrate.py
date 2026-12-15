@@ -93,7 +93,7 @@ def env(tmp_path, monkeypatch):
 def test_migrate_rows_and_upload(env):
     data_dir, client, store = env
     results = mig.migrate(data_dir, client, store)
-    assert len(results) == 2 and results[0].startswith("S001 晴天：已搬移")
+    assert len(results) == 2 and results[0].startswith("S001 晴天：已新增")
     s1, s2 = client.songs
     assert s1["youtube_id"] == "abcdefghijk" and s1["yt_offset"] == 1.5 and s1["status"] == "done"
     assert s1["sheet"] and "你好世界" in s1["search_text"] and "晴天" in s1["search_text"]
@@ -106,7 +106,7 @@ def test_migrate_rows_and_upload(env):
 def test_dry_run_does_nothing(env):
     data_dir, client, store = env
     results = mig.migrate(data_dir, client, store, dry_run=True)
-    assert len(results) == 2
+    assert results == ["S001 晴天：試跑，將新增", "S002 無名：試跑，將新增"]
     assert client.songs == [] and store.uploads == []
 
 
@@ -117,17 +117,77 @@ def test_rerun_does_not_duplicate(env):
     assert len(client.songs) == 2
 
 
-def test_one_failure_does_not_abort(env):
-    data_dir, client, store = env
-    real = store.upload_audio
+class FailOnceStore(FakeStore):
+    def __init__(self):
+        super().__init__()
+        self.failed = False
 
-    def flaky(song_id, path):
-        if not store.uploads:
-            store.uploads.append(None)
+    def upload_audio(self, song_id, path):
+        if not self.failed:
+            self.failed = True
             raise RuntimeError("網路中斷")
-        return real(song_id, path)
+        return super().upload_audio(song_id, path)
 
-    store.upload_audio = flaky
+
+def test_one_failure_does_not_abort(env):
+    data_dir, client, _ = env
+    store = FailOnceStore()
     results = mig.migrate(data_dir, client, store)
     assert "失敗" in results[0] and "網路中斷" in results[0]
-    assert "已搬移" in results[1]
+    assert "已新增" in results[1]
+
+
+def test_rerun_leaves_existing_row_untouched(env):
+    data_dir, client, store = env
+    mig.migrate(data_dir, client, store)
+    client.songs[0].update(submitted_by="user-1", yt_offset=9.0)
+    results = mig.migrate(data_dir, client, store)
+    assert all("略過" in r for r in results)
+    assert client.songs[0]["submitted_by"] == "user-1" and client.songs[0]["yt_offset"] == 9.0
+    assert len(store.uploads) == 2
+
+
+def test_rerun_repairs_missing_audio_path_once(env):
+    data_dir, client, _ = env
+    failing = FailOnceStore()
+    mig.migrate(data_dir, client, failing)
+    assert client.songs[0].get("audio_path") is None
+    store = FakeStore()
+    results = mig.migrate(data_dir, client, store)
+    assert "已修復" in results[0] and "略過" in results[1]
+    assert [u[0] for u in store.uploads] == [client.songs[0]["id"]]
+    assert client.songs[0]["audio_path"] == f"{client.songs[0]['id']}.m4a"
+
+
+def test_force_overwrites_but_keeps_submitted_by(env):
+    data_dir, client, store = env
+    mig.migrate(data_dir, client, store)
+    client.songs[0].update(submitted_by="user-1", yt_offset=9.0, title="舊名")
+    results = mig.migrate(data_dir, client, store, force=True)
+    assert "已更新（force）" in results[0]
+    assert client.songs[0]["submitted_by"] == "user-1"
+    assert client.songs[0]["yt_offset"] == 1.5 and client.songs[0]["title"] == "晴天"
+    assert all("submitted_by" not in p for op, p in client.db["log"] if op == "update")
+
+
+def test_duplicate_local_youtube_second_skipped(env):
+    data_dir, client, store = env
+    with open(data_dir / "songs.csv", "a", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerow(["S003", "晴天重複", "周杰倫", "", "audio/S003.mp3", "", "abcdefghijk", "7"])
+    results = mig.migrate(data_dir, client, store)
+    assert results[2] == "S003 晴天重複：重複（與 S001 相同），已略過"
+    assert len(client.songs) == 2 and client.songs[0]["title"] == "晴天"
+    assert client.songs[0]["yt_offset"] == 1.5
+    assert len(store.uploads) == 2
+
+
+def test_dry_run_reports_duplicate_and_existing(env):
+    data_dir, client, store = env
+    mig.migrate(data_dir, client, store)
+    with open(data_dir / "songs.csv", "a", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerow(["S003", "無名", "某人", "", "audio/S003.mp3", "", "", ""])
+    n = len(client.db["log"])
+    results = mig.migrate(data_dir, client, store, dry_run=True)
+    assert results[0].endswith("試跑，已存在將略過")
+    assert results[2] == "S003 無名：重複（與 S002 相同），已略過"
+    assert len(client.db["log"]) == n
