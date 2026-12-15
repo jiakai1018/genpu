@@ -1,42 +1,10 @@
 # 跟譜 genpu
 
-**華語流行歌的吉他和弦譜網站：上傳一首歌，自動產生「歌詞＋和弦＋時間」的譜，播放時和弦和歌詞跟著音樂一起走。**
+**華語流行歌的吉他和弦譜產生器：上傳一首歌的音檔，自動產生「歌詞＋和弦＋時間」的譜，播放時和弦和歌詞跟著音樂一起走。**
 
-課程期末專題（Python 程式設計），以 Python 完成，在 Google Colab 執行。
-
----
-
-## 手機版與幫手主機
-
-多人版：受邀的朋友在手機（可加入主畫面的 PWA）登入、查譜，並貼 YouTube 連結新增歌曲，由家裡的 Windows 主機自動轉譜。下方的 Gradio 網站與加密靜態網站屬於舊版（legacy），新舊網站並行。
-
-**架構**
-- `supabase/`：帳號、曲庫、工作佇列、私人音檔；規則（RLS、額度、邀請名單）都在 Postgres（migrations 0001～0011，RPC：`submit_song`、`claim_job`、`request_job`）。
-- `worker/`：家裡主機的幫手程式，主動訂閱 Realtime 並每 60 秒補掃，執行 `pipeline.py` 的現有流程；主機不開任何對外入口。
-- `web/`：Vite + React PWA，部署到 Vercel；譜面用 `web/public/sheet.html`（由 `sheet_builder.py --runtime` 產生）以 iframe 嵌入。
-- `migrate_to_supabase.py`：把既有曲目搬進 Supabase。
-- 已拿掉注音／拼音與使用者自訂的歌詞時間調整。
-
-**本機開發**
-```bash
-supabase start                      # 本機 Supabase（需要 Docker）
-cd web && cp .env.example .env.local   # 填入 VITE_SUPABASE_URL、VITE_SUPABASE_ANON_KEY（只用 anon key）
-npm install && npm run dev
-```
-幫手程式需要環境變數 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`（service role key 不可提交或放進前端），以 `python -m worker.main` 執行。
-
-**測試**
-```bash
-supabase test db                    # pgTAP
-python3 -m pytest                   # Python
-cd web && npx vitest run            # 前端
-```
-
-**部署**：Supabase 設定、Vercel、Windows 排程、Colab 搬移與真機驗證清單見 [docs/windows-worker.md](docs/windows-worker.md)。
+課程期末專題（Python 程式設計）。程式以 Python 撰寫，在 Google Colab 執行（筆記本 `colab/genpu_colab.ipynb`）。
 
 ---
-
-以下為舊版（Gradio ／加密靜態網站）說明。
 
 ## 為什麼做這個
 
@@ -50,95 +18,111 @@ cd web && npx vitest run            # 前端
 
 ## 功能
 
-**看譜與練習**
-- 和弦標在歌詞的字上方，附和弦按法圖（點一下可切換開放／封閉按法）
-- 播放時正在唱的那句亮起、自動捲動；點任一句從那裡開始播
-- 轉調（音檔也跟著變調）、Capo（含「建議 Capo」）、調速 0.5×～1×、簡易和弦
-- 級數顯示與**和聲上色**：順階、副屬、借用、小調屬和弦、調外和弦分色，並說明原因
-- 自動小節線與段落標記（前奏、主歌、導歌、副歌、橋段、間奏）
-- 手機版：類似 Spotify／Apple Music 的底部播放列，與全螢幕播放畫面（顯示接下來 4 個小節的和弦、拍子倒數、接下來幾句歌詞、段落循環）
-- 深色模式、注音／拼音、使用說明、可「加入主畫面」當 App 使用
-
-**自動辨識**
+**自動辨識（Python）**
 - 人聲／伴奏分離：Demucs
 - 和弦與調性：lv-chordia 預訓練深度學習模型（備案：自己寫的 Chroma 模板比對法）
-- 歌詞：自動從 LRCLIB 開放歌詞資料庫取得正確歌詞，再用 stable-ts 對齊到音檔；有同步歌詞（LRC）時當錨點修正對錯的句子；找不到才用 Whisper 聽寫
+- 歌詞：自動從 LRCLIB 開放歌詞資料庫取得歌詞，再用 stable-ts 對齊到音檔；有同步歌詞（LRC）時當錨點修正對錯的句子；找不到才用 Whisper 聽寫
 - 簡轉繁（OpenCC＋台灣用語修正）
+- 拍點、小節線與段落標記（前奏、主歌、導歌、副歌、橋段、間奏）
+
+**輸出**
+- **HTML 譜面頁（電腦用、可播放）**：單一 HTML 檔，音檔以 base64 內嵌。和弦標在歌詞的字上方、附和弦按法圖；播放時正在唱的那句亮起並自動捲動，點任一句從那裡開始播；轉調（音檔也跟著變調）、Capo（含「建議 Capo」）、調速、簡易和弦、級數與和聲上色、深色模式。
+- **PDF 譜（手機用、只能看）**：`sheet_pdf.py` 以 reportlab 產生，歌詞、和弦、小節線、段落標題、調性與 BPM；不含音檔。
+- 純文字預覽（印在筆記本）與 `final/<編號>.csv`（song_id, line_no, start, end, lyric, chords, chord_starts, key）。
+
+**不做的事**：不提供 YouTube 或任何網路音樂的下載／轉檔功能，也不做「輸入歌名自動下載音樂」。只處理使用者自己上傳、有權使用的音檔。
 
 ## 系統架構
 
 ```
-上傳音檔 ─► library.py            歌曲庫（songs.csv）
-         ─► lyrics_processor.py    Demucs 分軌 → 歌詞取得／辨識 → 逐字時間
-              └ lyrics_fetcher.py  LRCLIB 歌詞與同步時間
-              └ lrc_anchor.py      同步歌詞錨點校正
-         ─► chord_recognition.py   和弦與調性
-              └ chord_postprocess.py  拍點、小節偵測
-         ─► sheet_builder.py       歌詞與和弦對齊、段落、注音 → 和弦譜網頁（sheet_template.html）
-         ─► app.py                 Gradio 網站（Colab 執行）
-         ─► export_static.py       匯出私人靜態網站 site/ → GitHub → Vercel
+上傳音檔 ─► library.py             歌曲庫（songs.csv）
+         ─► pipeline.py            串起整個流程（process_song）
+              ├ lyrics_processor.py   Demucs 分軌 → 歌詞取得／辨識 → 逐字時間
+              │   ├ lyrics_fetcher.py LRCLIB 歌詞與同步時間
+              │   ├ lrc_anchor.py     同步歌詞錨點校正
+              │   └ whisper_opts.py   Whisper 參數（medium 記憶體不足時退回 small）
+              ├ chord_recognition.py  和弦與調性
+              │   └ chord_postprocess.py 拍點、小節偵測
+              └ sheet_builder.py      歌詞與和弦對齊、小節、段落 → HTML 譜面頁（sheet_template.html）
+         ─► sheet_pdf.py           PDF 譜（reportlab）
 ```
 
 | 檔案 | 用途 |
 | --- | --- |
-| `app.py` | （舊版）網站主程式（Gradio）：歌曲庫、看譜、新增歌曲、重新辨識、歌詞修正 |
+| `colab/genpu_colab.ipynb` | Colab 筆記本（主要執行方式），說明見 `colab/README.md` |
+| `pipeline.py` | 處理流程：分離人聲 → 歌詞 → 和弦 → 排版；命令列 `python pipeline.py --song S001` |
 | `library.py` | 歌曲清單與檔案管理 |
 | `lyrics_processor.py` | 分軌、歌詞辨識與對齊、簡轉繁 |
-| `lyrics_fetcher.py` | 從 LRCLIB 取得歌詞（網路爬蟲，使用公開 API） |
+| `lyrics_fetcher.py` | 從 LRCLIB 取得歌詞（使用公開 API） |
 | `lrc_anchor.py` | 用同步歌詞時間修正對錯的句子 |
+| `whisper_opts.py` | Whisper 模型與精度設定 |
 | `chord_recognition.py` | 和弦與調性辨識（`deep` 深度學習／`template` 模板法） |
 | `chord_tools.py` | 和弦名稱解析、用和弦判斷調性、升降記號 |
 | `chord_postprocess.py` | 拍點與小節偵測、重複段落投票（實驗功能） |
-| `sheet_builder.py` | 產生和弦譜網頁的資料 |
-| `sheet_template.html` | 和弦譜網頁版型（播放同步、轉調、和聲上色、手機播放畫面） |
-| `ruby.py` | 注音與拼音（舊版，已不使用） |
-| `export_static.py` | 匯出加密的靜態網站並推到 GitHub |
-| `vendor/soundtouch.js` | SoundTouchJS，瀏覽器端變調不變速 |
-| `site/` | 匯出的靜態網站（每一頁都已加密） |
+| `sheet_builder.py` | 合併歌詞與和弦、小節線、段落，產生 HTML 譜面頁 |
+| `sheet_pdf.py` | 產生 PDF 譜 |
+| `sheet_template.html`、`sheet_tokens.css` | HTML 譜面頁的版型與色彩（由 `sheet_builder.py` 填入資料） |
+| `vendor/soundtouch.js` | SoundTouchJS（第三方），瀏覽器端變調不變速 |
+| `evaluate_chords.py`、`run_chord_tests.py`、`fit_reference.py`、`make_test_set.py` | 和弦辨識的評估與測試工具（見下方「測試方法」） |
+| `answers/`、`results/` | 合成測試組的參考答案與上次的辨識結果 |
+| `scripts/make_colab_bundle.py` | 產生 Colab 用的 `genpu_bundle.zip` |
+| `tests/` | pytest 測試 |
+| `app.py`、`export_static.py`、`site/`、`ruby.py` | 舊版（Gradio 網站、加密靜態網站、注音），已不是主要執行方式，保留供參考 |
 
-## 怎麼執行
+### 關於非 Python 的檔案
 
-**Google Colab（建議）**
-1. 打開專案的一鍵執行筆記本（`跟譜_一鍵執行_v*.ipynb`）。
-2. 看譜選 CPU 即可；要新增歌曲時選 T4 GPU。
-3. 「執行階段 → 全部執行」，最後一格會出現網站網址。
+系統的處理流程全部以 Python 實作。HTML 譜面頁的互動（播放同步、轉調顯示、按法圖）由 `sheet_template.html` 內的 JavaScript 負責，屬於呈現層，由 Python（`sheet_builder.py`）填入資料後產生；`vendor/soundtouch.js` 是第三方函式庫。PDF 譜則完全由 Python 產生，不需要瀏覽器。
 
-選用的 Colab 密鑰：
-| 名稱 | 用途 |
-| --- | --- |
-| `NGROK_TOKEN` | 讓網站有固定網址（否則是一次性的 gradio.live 網址） |
-| `GITHUB_TOKEN`、`GITHUB_REPO`、`SITE_PASSWORD` | 發布私人靜態網站 |
+## 怎麼執行（Google Colab）
 
-**自己的電腦**
+1. 在本機產生程式包：`python scripts/make_colab_bundle.py`，得到 `genpu_bundle.zip`（只含辨識流程需要的 Python 模組與譜面頁資產）。
+2. 在 Colab 開啟 `colab/genpu_colab.ipynb`，執行階段選 **T4 GPU**。
+3. 把 `genpu_bundle.zip` 從左側檔案面板上傳到 `/content/`（沒上傳的話，步驟 1 會跳出選檔視窗）。
+4. 從上到下依序執行：安裝環境 → 掛載雲端硬碟 → 上傳音檔（可填歌名、歌手、歌詞）→ 辨識 → 輸出 HTML 與 PDF。
+
+結果存在雲端硬碟 `MyDrive/genpu_colab/`。詳細說明、耗時實測與未驗證項目見 [colab/README.md](colab/README.md)。
+
+**本機執行（選用）**
 ```bash
-pip install lv-chordia demucs stable-ts opencc-python-reimplemented gradio librosa soundfile requests pypinyin cryptography
-python app.py
+pip install lv-chordia demucs stable-ts openai-whisper opencc-python-reimplemented librosa soundfile numpy scipy requests reportlab
+python pipeline.py --song S001 [--lyrics lyrics.txt]     # 先用 library.add_song 把音檔加入曲庫
 ```
-沒有 GPU 也能執行，但歌詞辨識會比較慢。
+另需 `ffmpeg`。沒有 GPU 也能執行，但分軌與歌詞對齊會慢很多。資料資料夾預設 `data/`，可用環境變數 `SONG_DATA_DIR` 改。
 
-## 辨識結果
+## 測試方法
 
-以 Kanpu 吉他譜為參考答案，逐小節比對三和弦（TC6）。測試範圍是以順階三和弦為主、不轉調的華語流行歌：
+**單元測試**（不需要音檔與 GPU）
+```bash
+pip install pytest reportlab librosa soundfile numpy scipy
+python3 -m pytest
+```
+其中 `tests/test_chord_eval.py` 會用 `results/` 內附的辨識結果重算正確率，確認與 `results/*_summary.csv` 的紀錄一致。
 
-| 歌曲 | 深度學習 | 模板法 | 調性 |
-| --- | --- | --- | --- |
-| 小手拉大手 | 89.4% | 57.2% | ✓ |
-| 寶貝 | 98.0% | 52.0% | ✓ |
-| 假性愛 | 99.4% | 66.7% | ✓ |
-| 曹操 | 90.6% | 63.2% | ✓ |
-| 甲乙丙丁 | 90.6% | 52.7% | ✓ |
-| 小手拉大手（翻唱） | 84.0% | 53.6% | ✓ |
-| **平均** | **92.0%** | **57.6%** | 6/6 |
-| 大火（範圍外壓力測試） | 42.6% | 17.3% | ✗ |
+**和弦辨識（合成測試組，TC6）**
+```bash
+python make_test_set.py                         # 產生 9 首合成吉他音檔到 test_audio/（不進 repo）與答案到 answers/
+python run_chord_tests.py                       # 深度學習模型 lv-chordia（預設）
+python run_chord_tests.py --method template     # 模板法（對照組）
+```
+合成測試組以 Karplus-Strong 撥弦、照真實吉他按法刷弦，涵蓋大調、小調、七和弦、轉位、降記號調、4 接 4m、根音下行等情況，沒有著作權問題。結果存到 `results/<方法>/` 與 `results/<方法>_summary.csv`。
 
-〈大火〉有 line cliché、半減七、轉調與自由速度，超出本專題「簡單流行歌」的範圍，作為限制說明。
+`results/` 內附的紀錄（組長在 Colab 實測）：
+
+| 方法 | 三和弦正確率（依時間加權） | 調性 |
+| --- | --- | --- |
+| 深度學習（lv-chordia） | 98.0% | 7/8 |
+| 模板法 | 80.2% | 8/8 |
+
+在 macOS（Python 3.14、librosa 1.0.1）重跑模板法得到 83.6%（調性 8/8），與紀錄的 80.2% 不同；原紀錄環境要求 librosa 1.1 以上，推測差異來自套件版本，未確認。深度學習模型在該環境沒有安裝 lv-chordia，未重跑。
+
+**真實歌曲**：期末報告中真實華語流行歌的測試（以 Kanpu 吉他譜為參考答案）數據見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `evaluate_chords.py` 說明），`run_chord_tests.py` 找不到同名音檔的答案會自動略過。
 
 ## 版權與使用規範
 
-- **音檔**：家裡主機為了分析，可能暫時抓取 YouTube 音訊；分析完只保留一份壓縮的 m4a，存在 Supabase 私人儲存空間，僅供受邀且已登入的使用者在站內播放（變調功能用），不公開、無下載按鈕，也不會進入離線版或 service worker 快取。
-- 舊版（Gradio／靜態網站）不含音檔，只用 YouTube 官方內嵌播放器。
+- **不提供 YouTube 下載**：YouTube 服務條款禁止下載影音（學術用途也一樣）。辨識用的音檔一律由使用者上傳自己合法取得的檔案（例如自己錄製、合法購買）。
+- **輸出的 HTML 內含你的音檔**：只供自己展示與測試，不可分享或公開發布。PDF 不含音檔。
 - **歌詞與音樂著作權屬原作者**。歌詞來自 LRCLIB 社群資料庫。
-- **私人使用**：新站只限邀請；舊靜態網站每一頁以密碼加密（AES-256-GCM，金鑰由密碼經 PBKDF2 推導）；`robots.txt` 不讓搜尋引擎收錄，只供自己與朋友練習交流。
+- repo 不附任何有著作權的音檔或譜；範例資料請用 `make_test_set.py` 產生的合成音檔，或自己有權使用的錄音（見 `colab/sample_data/README.md`）。
 - 和弦、歌詞、段落皆為程式自動辨識，可能有錯。
 
 ## 使用的開源軟體
@@ -151,9 +135,8 @@ python app.py
 | [LRCLIB](https://lrclib.net) | 開放歌詞資料庫 | 社群貢獻 |
 | [OpenCC](https://github.com/yichen0831/opencc-python) | 簡轉繁 | Apache 2.0 |
 | [librosa](https://librosa.org) | 音訊分析 | ISC |
-| [Gradio](https://gradio.app) | 網站介面 | Apache 2.0 |
-| [pypinyin](https://github.com/mozillazg/python-pinyin) | 注音與拼音 | MIT |
-| [pyngrok](https://github.com/alexdlaird/pyngrok) | Colab 固定網址 | MIT |
+| [reportlab](https://www.reportlab.com/) | PDF 輸出 | BSD |
+| [Gradio](https://gradio.app) | 筆記本選用的手機臨時連結、舊版網站介面 | Apache 2.0 |
 | [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) | 瀏覽器端變調 | LGPL-2.1（全文見 `vendor/SOUNDTOUCH_LICENSE.txt`） |
 
 ## 已知限制
@@ -161,8 +144,7 @@ python app.py
 - 轉調超過 4～5 個半音時，音檔變調的音色會比較不自然。
 - 速度不穩定（自由速度、現場版）的歌，小節線可能偵測錯。
 - 段落標記依賴歌詞重複，歌詞有錯字時會分得比較碎。
-- 注音的多音字偶爾會判斷錯（例如「唱著」的「著」）。
-- 靜態網站只能用 YouTube 播放；部分官方 MV 禁止嵌入，需改用 Topic 頻道或歌詞版影片。
+- 有 line cliché、半減七、轉調的歌（例如報告中的〈大火〉）超出本專題「簡單流行歌」的範圍，正確率明顯較低。
 
 ## 團隊
 

@@ -1,7 +1,7 @@
 """make_colab_bundle.py — 把 Colab 展示需要的程式與資產打包成 genpu_bundle.zip
 
 只包含辨識流程（pipeline.process_song 與其匯入的模組）和譜面頁需要的檔案，
-不含 web/、supabase/、worker/、tests、site/、Gradio 介面。
+不含測試工具、tests、site/、Gradio 介面（app.py）。
 
 用法：python scripts/make_colab_bundle.py [--out genpu_bundle.zip]
 """
@@ -20,6 +20,7 @@ ASSETS = [
     "sheet_template.html",
     "sheet_tokens.css",
     "vendor/soundtouch.js",
+    "vendor/SOUNDTOUCH_LICENSE.txt",
 ]
 FILES = PYTHON_MODULES + ASSETS
 

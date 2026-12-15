@@ -5,7 +5,7 @@
 
 ## 建議的繳交方式
 建議使用 `MODE = "zip"`：先執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`（只含 Python 模組與頁面資產），在筆記本上傳。
-`MODE = "git"` 會 clone 整個儲存庫，其中包含 `web/`、`supabase/` 等非 Python 內容，不符合只繳 Python 的要求。
+`MODE = "git"` 會 clone 整個儲存庫（含測試工具、合成測試答案、舊版網站等），筆記本用不到這些檔案。
 
 ## 開啟方式
 1. 在 GitHub 開啟 `colab/genpu_colab.ipynb`，或直接用這個連結：
@@ -19,25 +19,25 @@
 
 ## 取得程式的兩種方式（筆記本步驟 1）
 - `MODE = "git"`：填 `REPO_URL` 與 `BRANCH`，筆記本會自己下載。
-- `MODE = "zip"`：先在本機執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，在筆記本執行時上傳。
+- `MODE = "zip"`：先在本機執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，從左側檔案面板上傳到 `/content/`。檔案已在 `/content/genpu_bundle.zip` 就直接使用；不在的話，執行時會跳出選檔視窗。換了新版 zip 時，請先刪掉舊的再上傳。
 
 ## 操作流程
 從上到下依序執行筆記本的每一格：
-1. 安裝環境與取得程式（apt 安裝 ffmpeg；pip 安裝 lv-chordia、demucs、stable-ts、openai-whisper、opencc-python-reimplemented、librosa、soundfile、numpy、requests、yt-dlp）
+1. 安裝環境與取得程式（apt 安裝 ffmpeg；pip 安裝 lv-chordia、demucs、stable-ts、openai-whisper、opencc-python-reimplemented、librosa、soundfile、numpy、requests、reportlab；apt 另裝 PDF 用字型）
 2. 掛載 Google 雲端硬碟，設定資料夾
-3. 輸入歌曲（上傳音檔，或填 YouTube 網址）、歌名、歌手、選用歌詞
+3. 上傳音檔，填歌名、歌手、選用歌詞
 4. 執行辨識流程（分軌 → 歌詞 → 和弦 → 排版），預設 Whisper `small`，可改 `medium`
-5. 輸出：純文字預覽、內嵌譜面頁、存入雲端硬碟、下載
+5. 輸出：純文字預覽、內嵌譜面頁、HTML 與 PDF 存入雲端硬碟、下載
 
 ## 處理流程
 Demucs 分離人聲 → LRCLIB 找歌詞（或使用你貼上的歌詞）→ stable-ts／Whisper 對齊或聽寫 → lv-chordia 辨識和弦、調性、拍點（失敗時用模板法）→ `sheet_builder` 合併成譜面頁。流程圖見筆記本第一格。
 
 ## 輸入
-音檔（mp3／wav／m4a／flac／ogg／aac，50 MB 以下）或 YouTube 網址；選用歌名、歌手、歌詞。
-YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
+音檔（mp3／wav／m4a／flac／ogg／aac，50 MB 以下）；選用歌名、歌手、歌詞。
+只接受使用者上傳的音檔。本專題不做 YouTube 或任何網路音樂的下載（平台服務條款與著作權考量）。
 
 ## 輸出
-- 筆記本內嵌的譜面頁（單一 HTML，音檔以 base64 內嵌；YouTube 模式的播放需要網路；其他情況能否完全離線：未驗證）
+- 筆記本內嵌的譜面頁（單一 HTML，音檔以 base64 內嵌；能否完全離線：未驗證）
 - `MyDrive/genpu_colab/output/<編號>.html`（並自動觸發下載）：**電腦用、可播放**（內含音檔、跟著捲動、變調）
 - `MyDrive/genpu_colab/output/<編號>.pdf`（並自動觸發下載）：**手機用、只能看**。歌詞、和弦（放在變換處的字上方）、小節線、段落標題、調性與 BPM；沒有音檔、不能播放或變調。由純 Python 的 `sheet_pdf.py`（reportlab）產生，不需要瀏覽器或 JavaScript
 - 純文字預覽（印在筆記本）
@@ -60,7 +60,7 @@ YouTube 在 Colab 常被擋，**上傳音檔才是可靠的方式**。
 reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-wqy-microhei`（文泉驛微米黑，黑體，和網頁譜面一樣是無襯線字）、`fonts-liberation`（英文字母、數字與和弦名稱用的 Liberation Sans）、`fonts-arphic-uming`（明體，只當備案）。`sheet_pdf.py` 中文先找文泉驛微米黑，再找 macOS／Windows 的黑體，明體排在後面，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）；英文與和弦另找 Liberation Sans／Arial／DejaVu Sans（matplotlib 內附），中英混排時逐段換字型。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。本機用 Debian 套件裡同一份 `wqy-microhei.ttc` 與 Liberation Sans 驗證過版面；Colab 上的實際路徑與字形：未驗證（先前 Colab 實測已確認 `fonts-arphic-uming` 裝在預期路徑）。
 
 ## 打包
-`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL 授權，會被內嵌進輸出的 HTML 頁面）。後三者是非 Python 資產。
+`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL-2.1 授權，會被內嵌進輸出的 HTML 頁面）與其授權全文 `vendor/SOUNDTOUCH_LICENSE.txt`。這四個是非 Python 資產。測試工具（`run_chord_tests.py` 等）不在程式包內。
 
 ## 驗證狀態
 已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`、`python app.py --song` 路徑未改動。
@@ -68,9 +68,20 @@ reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`f
 ## 已知未驗證
 - [ ] 實際在 Colab 端到端執行
 - [ ] T4 速度
-- [ ] 在 Colab 下載 YouTube
+- [ ] 步驟 1 在 `/content/genpu_bundle.zip` 已存在時直接使用（本機只驗證到程式格可編譯）
 - [ ] 內嵌 iframe 顯示
 - [ ] pip 套件組合（stable-ts 與 openai-whisper）
 - [ ] 手機看譜（PDF 在手機雲端硬碟 App 開啟、Gradio 臨時連結、HTML 下載後在手機開啟）
 - [ ] Colab 上 PDF 的字型（`fonts-wqy-microhei`、`fonts-liberation` 的路徑與字形）
 - [ ] 修正後的歌詞對齊（original_split）在 Colab 上的實際效果
+
+## 和弦辨識測試（選用）
+合成測試組不需要音檔授權，可在 Colab 或本機跑（需要整個儲存庫，不在 `genpu_bundle.zip` 內）：
+```bash
+git clone <GITHUB_URL> genpu && cd genpu
+pip install lv-chordia librosa soundfile numpy scipy
+python make_test_set.py
+python run_chord_tests.py                   # deep（lv-chordia），紀錄為 98.0%
+python run_chord_tests.py --method template # 模板法，紀錄為 80.2%
+```
+在 Colab 的程式格裡，指令前面加 `!`（`cd` 改用 `%cd`）。deep 方法在 Colab 上的重跑：未驗證（本機沒有 lv-chordia）。

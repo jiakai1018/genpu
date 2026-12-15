@@ -17,3 +17,6 @@ colab/sample_data/*
 
 # 和弦測試：合成音檔由 make_test_set.py 產生，不進 repo；真實歌曲音檔有著作權
 test_audio/
+
+# Colab 程式包（由 scripts/make_colab_bundle.py 產生）
+genpu_bundle.zip

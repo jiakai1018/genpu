@@ -38,7 +38,8 @@ def test_bundle_covers_import_closure():
 def test_bundle_excludes_unwanted():
     for name in make_colab_bundle.FILES:
         top = name.split("/")[0]
-        assert top not in {"web", "supabase", "worker", "tests", "site", "app.py"}
+        assert top not in {"tests", "site", "app.py", "answers", "results", "test_audio",
+                           "evaluate_chords.py", "run_chord_tests.py", "fit_reference.py", "make_test_set.py"}
 
 
 def test_bundle_imports_in_isolation(tmp_path):

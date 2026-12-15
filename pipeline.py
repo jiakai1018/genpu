@@ -1,5 +1,5 @@
 """
-pipeline.py — 處理流程（與 Gradio 無關，網站、命令列和幫手程式共用）
+pipeline.py — 處理流程（與 Gradio 無關，Colab 筆記本、命令列與舊版網站共用）
 
     process_song(song_id, ...)   完整流程：分離人聲 → 歌詞 → 和弦 → 排版
     run_chords(song_id, ...)     只重辨識和弦
