@@ -39,11 +39,6 @@ def _cleanup(song_id, data_dir, extra_dirs=()):
             traceback.print_exc()
 
 
-def _search_text(title, artist, rows):
-    lines = [sheet_builder.lyric_of(row) for row in rows if row.get("type") == "lyric"]
-    return "\n".join([title or "", artist or ""] + [line for line in lines if line])
-
-
 def _stage_of(text):
     """把 process_song 的進度文字對應到階段名稱。"""
     for key, stage in (("分離", "分離人聲與伴奏"), ("歌詞", "歌詞"), ("和弦", "和弦"), ("排版", "排版")):
@@ -87,7 +82,7 @@ def _fetch_from_storage(store, song_id, data_dir):
 
 def _sheet_fields(song_id, data_dir, title, artist):
     data, audio = sheet_builder.sheet_data(song_id, str(data_dir))
-    fields = {"sheet": data, "search_text": _search_text(title, artist, data["rows"]), "status": "done"}
+    fields = {"sheet": data, "search_text": sheet_builder.search_text_of(title, artist, data["rows"]), "status": "done"}
     return fields, data, audio
 
 

@@ -225,6 +225,12 @@ def add_bars(rows, chords, downbeats):
                 row["bars"] = bars
 
 
+def search_text_of(title, artist, rows):
+    """搜尋用文字：歌名、歌手與所有歌詞行，以換行相接（runner 與搬移程式共用）。"""
+    lines = [lyric_of(row) for row in rows if row.get("type") == "lyric"]
+    return "\n".join([title or "", artist or ""] + [line for line in lines if line])
+
+
 def lyric_of(row):
     return re.sub(r"\s+", "", "".join(cell["c"] for cell in row["cells"]))
 
