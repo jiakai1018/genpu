@@ -43,8 +43,8 @@ def find_lyrics(song_id, title=None, artist=None):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(synced)
-        elif text and os.path.exists(path):
-            os.remove(path)                     # 換了一份沒有時間的歌詞，舊的錨點不能再用
+        elif os.path.exists(path):
+            os.remove(path)                     # 換了一份沒有時間的歌詞（或這次沒找到），舊的錨點不能再用
         return text, note
     except Exception as error:
         traceback.print_exc()
