@@ -72,6 +72,9 @@ def score(item, title, artist, duration):
             value += 2
             break
     if duration and item.get("duration"):
+        ratio = float(item["duration"]) / duration
+        if ratio < 0.5 or ratio > 2:
+            return -1                           # 長度差一倍以上一定不是同一首，歌名再像也不採用
         gap = abs(float(item["duration"]) - duration)
         value += 1 if gap < 5 else 0.5 if gap < 20 else 0
     if item.get("syncedLyrics"):
