@@ -27,6 +27,7 @@ from library import get_song
 from lyrics_processor import is_punctuation, line_text, read_srt
 
 LEAD = 0.35            # 和弦比這句開始早 0.35 秒以內，還是算這一句的
+PHRASE_GAP = 0.3       # 同一句裡字與字停頓超過 0.3 秒，譜面上留一小段空白（分開唱的地方）
 CHAR_SLACK = 0.15      # 和弦比某個字早 0.15 秒以內，就放在這個字上
 INTERLUDE_GAP = 4.0    # 一句唱完後超過 4 秒才出現的和弦 → 放到間奏列
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +95,9 @@ def align(lines, chords):
         next_start = lines[index + 1]["start"] if index + 1 < len(lines) else float("inf")
         own_end = min(next_start, line["end"] + INTERLUDE_GAP) - LEAD
         cells = [{"c": ch["c"], "t": ch["start"], "chord": None} for ch in line["chars"]]
+        for i in range(1, len(cells)):
+            if line["chars"][i]["start"] - line["chars"][i - 1]["end"] >= PHRASE_GAP:
+                cells[i]["sp"] = True
         in_line = chords_between(line["start"] - LEAD, own_end)
 
         starts_at_head = any(ch["start"] <= line["start"] + LEAD for ch in in_line)

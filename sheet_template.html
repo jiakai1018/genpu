@@ -107,6 +107,7 @@
   .ch.k-sec { color: var(--sec); } .ch.k-bor { color: var(--bor); } .ch.k-minorV { color: var(--minv); } .ch.k-out { color: var(--out); }
   .ch.now { background: var(--accent); color: var(--bg) !important; border-radius: 5px; padding: 0 .3em; opacity: 1; }
   .cell .tx { line-height: 1.5em; }
+  .cell.sp { margin-left: .7em; }
   .cell.sung .tx { color: var(--accent-ink); }
   .inst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); }
   .inst .label { font-size: .68em; border-radius: 999px; padding: 1px 10px; margin-right: 6px; background: var(--soft); border: 1px solid var(--line); }
@@ -782,7 +783,7 @@ function renderSheet() {
       if (c.chord) { const a = chordAttrs(c.chord);
         ch = `<span class="ch${c.carry ? " carry" : ""}${c.barcarry ? " bc" : ""}${a.cls}"${a.data} data-t="${c.carry ? row.start : c.t}">${bar}${labelHTML(c.chord)}</span>`; }
       else if (bar) ch = `<span class="ch">${bar}</span>`;
-      return `<span class="cell" data-t="${c.t}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span></span>`;
+      return `<span class="cell${c.sp ? " sp" : ""}" data-t="${c.t}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span></span>`;
     }).join("");
     return head + `<div class="lyric">${cells}</div></div>`;
   }).join("");

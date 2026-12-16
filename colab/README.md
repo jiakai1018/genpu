@@ -63,7 +63,7 @@ reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`f
 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL-2.1 授權，會被內嵌進輸出的 HTML 頁面）與其授權全文 `vendor/SOUNDTOUCH_LICENSE.txt`。這四個是非 Python 資產。測試工具（`run_chord_tests.py` 等）不在程式包內。
 
 ## 驗證狀態
-已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`、`python app.py --song` 路徑未改動。
+已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`。
 
 ## 已知未驗證
 - [ ] 實際在 Colab 端到端執行

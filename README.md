@@ -67,7 +67,6 @@
 | `answers/`、`results/` | 合成測試組的參考答案與上次的辨識結果 |
 | `scripts/make_colab_bundle.py` | 產生 Colab 用的 `genpu_bundle.zip` |
 | `tests/` | pytest 測試 |
-| `app.py`、`export_static.py`、`site/`、`ruby.py` | 舊版（Gradio 網站、加密靜態網站、注音），已不是主要執行方式，保留供參考 |
 
 ### 關於非 Python 的檔案
 
