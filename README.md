@@ -70,9 +70,9 @@
 
 ## 怎麼執行（Google Colab）
 
-1. 在本機產生程式包：`python scripts/make_colab_bundle.py`，得到 `genpu_bundle.zip`（只含辨識流程需要的 Python 模組與譜面頁資產）。
-2. 在 Colab 開啟 `colab/genpu_colab.ipynb`，執行階段選 **T4 GPU**。
-3. 把 `genpu_bundle.zip` 從左側檔案面板上傳到 `/content/`（沒上傳的話，步驟 1 會跳出選檔視窗）。
+1. 開啟筆記本：`https://colab.research.google.com/github/jiakai1018/genpu/blob/main/colab/genpu_colab.ipynb`（或自己上傳 `colab/genpu_colab.ipynb`），執行階段選 **T4 GPU**。
+2. 預設 `MODE = "git"`，步驟 1 會自動從 GitHub 下載最新程式，不必上傳任何檔案。
+3. （備案）改 `MODE = "zip"`：在本機執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，從左側檔案面板上傳到 `/content/`。
 4. 從上到下依序執行：安裝環境 → 掛載雲端硬碟 → 上傳音檔（可填歌名、歌手、歌詞）→ 辨識 → 輸出 HTML 與 PDF。
 
 結果存在雲端硬碟 `MyDrive/genpu_colab/`。詳細說明、耗時實測與未驗證項目見 [colab/README.md](colab/README.md)。

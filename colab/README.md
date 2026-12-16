@@ -4,8 +4,9 @@
 本資料夾是課程繳交的可執行 Python 原型，只在 Google Colab 執行，不需要任何金鑰、資料庫或自己的伺服器。
 
 ## 建議的繳交方式
-建議使用 `MODE = "zip"`：先執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`（只含 Python 模組與頁面資產），在筆記本上傳。
-`MODE = "git"` 會 clone 整個儲存庫（含測試工具、合成測試答案、舊版網站等），筆記本用不到這些檔案。
+建議使用預設的 `MODE = "git"`：筆記本直接從公開的 GitHub 儲存庫下載最新程式，不必上傳任何檔案；也可以用網址直接開筆記本：
+`https://colab.research.google.com/github/jiakai1018/genpu/blob/main/colab/genpu_colab.ipynb`
+備案 `MODE = "zip"`：先執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`（只含 Python 模組與頁面資產），在筆記本上傳。`git` 模式會 clone 整個儲存庫（含測試工具、合成測試答案等），筆記本用不到這些檔案。
 
 ## 開啟方式
 1. 在 GitHub 開啟 `colab/genpu_colab.ipynb`，或直接用這個連結：
@@ -18,7 +19,7 @@
 - 需要 Google 帳號（Colab 與雲端硬碟）。結果會存在雲端硬碟的 `MyDrive/genpu_colab/`。
 
 ## 取得程式的兩種方式（筆記本步驟 1）
-- `MODE = "git"`：填 `REPO_URL` 與 `BRANCH`，筆記本會自己下載。
+- `MODE = "git"`（預設）：`REPO_URL` 與 `BRANCH` 已填好，筆記本會自己下載最新版；要試別的分支就改 `BRANCH`。
 - `MODE = "zip"`：先在本機執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，從左側檔案面板上傳到 `/content/`。檔案已在 `/content/genpu_bundle.zip` 就直接使用；不在的話，執行時會跳出選檔視窗。換了新版 zip 時，請先刪掉舊的再上傳。
 
 ## 操作流程

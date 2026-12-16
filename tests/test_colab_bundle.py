@@ -90,11 +90,14 @@ def test_notebook_has_no_secrets():
         assert word not in text
 
 
-def test_notebook_defaults_to_zip_and_keeps_gradio_optional():
+def test_notebook_預設從GitHub取得程式且保留zip備案():
     with open(NOTEBOOK, encoding="utf-8") as f:
         nb = json.load(f)
     sources = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-    assert any(line.startswith('MODE = "zip"') for src in sources for line in src.splitlines())
+    lines = [line for src in sources for line in src.splitlines()]
+    assert any(line.startswith('MODE = "git"') for line in lines)
+    assert any(line.startswith('REPO_URL = "https://github.com/jiakai1018/genpu.git"') for line in lines)
+    assert any("bundle.extractall" in line for line in lines)
     install = next(src for src in sources if "lv-chordia" in src)
     assert "gradio" not in install
     assert any("pip -q install gradio" in src for src in sources)
@@ -111,7 +114,7 @@ def test_notebook_has_no_youtube_download():
 def test_notebook_reuses_uploaded_zip():
     with open(NOTEBOOK, encoding="utf-8") as f:
         nb = json.load(f)
-    setup = next("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and 'MODE = "zip"' in "".join(c["source"]))
+    setup = next("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "zip_name = " in "".join(c["source"]))
     assert 'zip_name = "/content/genpu_bundle.zip"' in setup
     assert setup.index("os.path.exists(zip_name)") < setup.index("files.upload()")
 
