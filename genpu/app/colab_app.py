@@ -5,13 +5,35 @@ gradio 只在 build_app、launch 裡才匯入。
 """
 import html
 import os
+import re
+from urllib.parse import quote
 
-from genpu.core.library import add_song, list_songs
+from genpu.core.library import add_song, get_song, list_songs
 from genpu.lyrics.lyrics_fetcher import normalise
 from genpu.core.pipeline import process_song
-from genpu.sheet.sheet_builder import build_sheet
+from genpu.sheet.sheet_builder import build_sheet, is_fresh
+from genpu.sheet.sheet_pdf import build_song_pdf
 
 AUDIO_PREFIX = 'src="/gradio_api/file='
+INVALID_FILENAME_CHARS = re.compile(r'[\\/:*?"<>|\r\n]+')
+APP_STYLE = """<style>
+.genpu-card{border:1px solid #e5e7eb;border-radius:14px;padding:16px;background:#fff;color:#111827;margin:6px 0}
+.genpu-card .genpu-title{font-size:18px;font-weight:700;margin:0 0 4px}
+.genpu-card .genpu-sub{font-size:14px;color:#6b7280;margin:0 0 12px}
+.genpu-btns{display:flex;flex-wrap:wrap;gap:10px}
+.genpu-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;
+font-size:15px;font-weight:600;text-decoration:none !important;flex:1 1 200px;text-align:center;box-sizing:border-box}
+.genpu-btn-primary{background:#2563eb;color:#fff !important;border:1px solid #2563eb}
+.genpu-btn-secondary{background:#eff6ff;color:#1d4ed8 !important;border:1px solid #bfdbfe}
+.genpu-hint{padding:14px 16px;border-radius:12px;background:#f9fafb;border:1px solid #e5e7eb;color:#4b5563;font-size:14px}
+.genpu-table td:focus,.genpu-table td:focus-within,.genpu-table .selected{outline:none !important;box-shadow:none !important}
+</style>"""
+
+
+def _safe_filename(text):
+    """移除檔名不允許的字元並整理空白。"""
+    cleaned = INVALID_FILENAME_CHARS.sub("", (text or "").strip())
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def library_rows(data_dir, query=""):
@@ -26,9 +48,77 @@ def library_rows(data_dir, query=""):
     return rows
 
 
+def library_choices(data_dir, query=""):
+    """下拉選單選項：每項 (顯示文字, 編號)，手機點擊與搜尋比表格更直覺。"""
+    choices = []
+    for song_id, title, artist, status in library_rows(data_dir, query):
+        who = f" — {artist}" if artist and artist != "未填" else ""
+        choices.append((f"{song_id}｜{title}{who}（{status}）", song_id))
+    return choices
+
+
+def file_url(path, base_url=""):
+    """把本機檔案路徑轉成 Gradio 靜態檔案網址。"""
+    return f"{base_url.rstrip('/')}/gradio_api/file={quote(os.path.abspath(path), safe='/')}"
+
+
+def song_pdf_path(song_id, data_dir):
+    """取得（必要時產生）這首歌的手機靜態 PDF 路徑；尚未處理完回傳 None。"""
+    if not song_id or not os.path.exists(os.path.join(data_dir, "chords", f"{song_id}.csv")):
+        return None
+    song = get_song(song_id, data_dir) or {}
+    safe_title = _safe_filename(song.get("title", ""))
+    filename = f"{song_id}_{safe_title}.pdf" if safe_title and safe_title != song_id else f"{song_id}.pdf"
+    out_path = os.path.join(data_dir, "pdf", filename)
+    if is_fresh(out_path, song_id, data_dir):
+        return out_path
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    return build_song_pdf(song_id, data_dir, out_path)
+
+
+def sheet_page_url(song_id, data_dir, base_url=""):
+    """互動譜面頁的獨立分頁網址（手機開新分頁可避免雙層 iframe 捲動卡頓）；未處理完回傳空字串。"""
+    if not song_id or not os.path.exists(os.path.join(data_dir, "chords", f"{song_id}.csv")):
+        return ""
+    return file_url(build_sheet(song_id, data_dir), base_url)
+
+
+def song_actions_html(song_id, data_dir, base_url="", pdf_path=None):
+    """選取歌曲後顯示的操作卡片：提供「全螢幕開啟互動譜」與「直接檢視 PDF 靜態譜」按鈕。"""
+    if not song_id:
+        return '<div class="genpu-hint">請先從上方選擇一首歌，即可全螢幕開啟互動譜或下載手機靜態 PDF 譜。</div>'
+    if not os.path.exists(os.path.join(data_dir, "chords", f"{song_id}.csv")):
+        return '<div class="genpu-hint">這首歌尚未處理完成。</div>'
+    song = get_song(song_id, data_dir) or {"title": song_id, "artist": ""}
+    title = html.escape(song.get("title") or song_id)
+    artist = html.escape(song.get("artist") or "")
+    subtitle = f"{html.escape(song_id)}" + (f" · {artist}" if artist and artist != "未填" else "")
+    web_url = sheet_page_url(song_id, data_dir, base_url)
+    pdf_file = pdf_path if pdf_path is not None else song_pdf_path(song_id, data_dir)
+    buttons = []
+    if web_url:
+        buttons.append(
+            f'<a class="genpu-btn genpu-btn-primary" href="{html.escape(web_url, quote=True)}" '
+            f'target="_blank" rel="noopener">全螢幕開啟互動譜（可播放／轉調）</a>'
+        )
+    if pdf_file:
+        pdf_url = file_url(pdf_file, base_url)
+        buttons.append(
+            f'<a class="genpu-btn genpu-btn-secondary" href="{html.escape(pdf_url, quote=True)}" '
+            f'target="_blank" rel="noopener">直接檢視手機 PDF 靜態譜</a>'
+        )
+    return (
+        f'<div class="genpu-card">'
+        f'<div class="genpu-title">{title}</div>'
+        f'<div class="genpu-sub">{subtitle}</div>'
+        f'<div class="genpu-btns">{"".join(buttons)}</div>'
+        f'</div>'
+    )
+
+
 def sheet_frame(song_id, data_dir, base_url=""):
     """譜面頁的 iframe；音檔網址前綴換成 base_url。這首還沒處理完時回提示文字。"""
-    if not os.path.exists(os.path.join(data_dir, "chords", f"{song_id}.csv")):
+    if not song_id or not os.path.exists(os.path.join(data_dir, "chords", f"{song_id}.csv")):
         return "<p>這首歌尚未處理完成。</p>"
     with open(build_sheet(song_id, data_dir), encoding="utf-8") as f:
         page = f.read()
@@ -114,35 +204,95 @@ _running = {"demo": None}
 
 
 def build_app(data_dir, base_url_getter=lambda: ""):
-    """建立 Gradio 介面：曲庫分頁（搜尋、點一首看譜面頁）與新增歌曲分頁。"""
+    """建立 Gradio 介面：手機友善的曲庫選歌、互動譜新分頁與 PDF 靜態譜下載，以及新增歌曲分頁。"""
     import gradio as gr
 
     headers = ["編號", "歌名", "歌手", "狀態"]
 
-    def refresh(query):
+    def select_song(song_id):
+        if not song_id:
+            return (
+                song_actions_html(None, data_dir, base_url_getter()),
+                gr.update(value=None, visible=False),
+                "",
+            )
+        pdf_path = None
+        try:
+            pdf_path = song_pdf_path(song_id, data_dir)
+        except Exception:
+            pdf_path = None
+        card = song_actions_html(song_id, data_dir, base_url_getter(), pdf_path=pdf_path)
+        pdf_btn = gr.update(value=pdf_path, visible=bool(pdf_path))
+        return card, pdf_btn, ""
+
+    def load_inline_preview(song_id):
+        if not song_id:
+            return "<p>請先從上方選擇一首歌。</p>"
+        return sheet_frame(song_id, data_dir, base_url_getter())
+
+    def refresh_all(query):
+        return (
+            gr.update(choices=library_choices(data_dir)),
+            library_rows(data_dir, query),
+        )
+
+    def filter_table(query):
         return library_rows(data_dir, query)
 
-    def show(query, evt: gr.SelectData):
+    def pick_from_table(query, evt: gr.SelectData):
         rows = library_rows(data_dir, query)
         if evt.index[0] >= len(rows):
-            return "<p>請重新整理曲庫後再選一次。</p>"
-        return sheet_frame(rows[evt.index[0]][0], data_dir, base_url_getter())
+            return gr.update(), "<div class='genpu-hint'>請重新整理曲庫後再選一次。</div>", gr.update(value=None, visible=False), ""
+        song_id = rows[evt.index[0]][0]
+        card, pdf_btn, cleared_viewer = select_song(song_id)
+        return gr.update(value=song_id), card, pdf_btn, cleared_viewer
 
     def submit(path, title, artist, lyrics, model_size, method, rights, progress=gr.Progress()):
         try:
-            _, message = add_and_process(path, title, artist, lyrics, model_size, method, rights, data_dir, progress)
+            song_id, message = add_and_process(path, title, artist, lyrics, model_size, method, rights, data_dir, progress)
         except ValueError as error:
-            return str(error), gr.update()
-        return message, library_rows(data_dir)
+            return str(error), gr.update(), gr.update(), "", gr.update(value=None, visible=False)
+        pdf_path = None
+        try:
+            pdf_path = song_pdf_path(song_id, data_dir)
+        except Exception:
+            pdf_path = None
+        card = song_actions_html(song_id, data_dir, base_url_getter(), pdf_path=pdf_path) if pdf_path else ""
+        return (
+            message,
+            gr.update(choices=library_choices(data_dir), value=song_id),
+            library_rows(data_dir),
+            card,
+            gr.update(value=pdf_path, visible=bool(pdf_path)),
+        )
 
     with gr.Blocks(title="跟譜") as demo:
+        gr.HTML(APP_STYLE)
         with gr.Tabs():
             with gr.Tab("曲庫"):
-                query = gr.Textbox(label="搜尋歌名或歌手", placeholder="輸入關鍵字，簡體也可以")
-                table = gr.Dataframe(value=library_rows(data_dir), headers=headers, interactive=False,
-                                     label="點一列開啟譜面頁")
-                reload_button = gr.Button("重新整理")
-                viewer = gr.HTML()
+                with gr.Row():
+                    song_picker = gr.Dropdown(
+                        choices=library_choices(data_dir),
+                        value=None,
+                        label="選擇歌曲（點一下選歌，或直接輸入歌名／歌手搜尋）",
+                        filterable=True,
+                        scale=4,
+                    )
+                    reload_button = gr.Button("重新整理曲庫", scale=1)
+                actions = gr.HTML(value=song_actions_html(None, data_dir))
+                pdf_download = gr.DownloadButton("下載手機靜態 PDF 譜", variant="primary", visible=False)
+                with gr.Accordion("在頁內預覽互動譜（電腦推薦；手機建議按上方「全螢幕開啟互動譜」）", open=False):
+                    preview_button = gr.Button("載入頁內互動譜預覽")
+                    viewer = gr.HTML()
+                with gr.Accordion("完整曲庫清單（點一列也可選歌）", open=False):
+                    query = gr.Textbox(label="篩選歌名或歌手", placeholder="輸入關鍵字，簡體也可以")
+                    table = gr.Dataframe(
+                        value=library_rows(data_dir),
+                        headers=headers,
+                        interactive=False,
+                        elem_classes=["genpu-table"],
+                        label="點一列選取歌曲",
+                    )
             with gr.Tab("新增歌曲"):
                 audio = gr.File(label="音檔（mp3／wav／m4a／flac／ogg／aac，50 MB 以下）", type="filepath")
                 title = gr.Textbox(label="歌名（留空用檔名）")
@@ -153,11 +303,20 @@ def build_app(data_dir, base_url_getter=lambda: ""):
                                   value="deep", label="和弦方法")
                 rights = gr.Checkbox(label="我有權使用這個音檔，僅供個人練習")
                 send = gr.Button("送出並辨識", variant="primary")
-                result = gr.Textbox(label="結果", interactive=False)
-        query.change(refresh, query, table)
-        reload_button.click(refresh, query, table)
-        table.select(show, query, viewer)
-        send.click(submit, [audio, title, artist, lyrics, model, method, rights], [result, table])
+                result = gr.Textbox(label="處理結果", interactive=False)
+                new_actions = gr.HTML()
+                new_pdf_download = gr.DownloadButton("下載這首歌的手機 PDF 靜態譜", variant="primary", visible=False)
+
+        song_picker.change(select_song, song_picker, [actions, pdf_download, viewer])
+        preview_button.click(load_inline_preview, song_picker, viewer)
+        reload_button.click(refresh_all, query, [song_picker, table])
+        query.change(filter_table, query, table)
+        table.select(pick_from_table, query, [song_picker, actions, pdf_download, viewer])
+        send.click(
+            submit,
+            [audio, title, artist, lyrics, model, method, rights],
+            [result, song_picker, table, new_actions, new_pdf_download],
+        )
     demo.queue(default_concurrency_limit=1)
     return demo
 

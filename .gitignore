@@ -5,7 +5,8 @@ __pycache__/
 
 .ipynb_checkpoints/
 
-# AI 輔助檔案（Claude Code、superpowers 設計文件與計畫、ui-ux-pro-max 產出）
+# AI 輔助檔案（Claude Code、Antigravity、superpowers 設計文件與計畫、ui-ux-pro-max 產出）
+AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 .claude/

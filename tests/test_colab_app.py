@@ -287,3 +287,91 @@ def test_start_ngrok網域帶了https前綴也只用一次(monkeypatch):
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
     colab_app.start_ngrok(7860, "https://me.ngrok-free.app/", "TOKEN")
     assert seen == {"url": "https://me.ngrok-free.app"}
+
+
+def test_曲庫下拉選項格式與關鍵字過濾(tmp_path):
+    data = make_library(tmp_path, [("S001", "小手拉大手", "梁靜茹"), ("S002", "晴天", "周杰倫")], ready=["S001"])
+    choices = colab_app.library_choices(data)
+    assert [sid for _, sid in choices] == ["S001", "S002"]
+    assert "S001" in choices[0][0] and "小手拉大手" in choices[0][0] and "梁靜茹" in choices[0][0]
+    assert "尚未處理" in choices[1][0]
+    filtered = colab_app.library_choices(data, "周杰倫")
+    assert [sid for _, sid in filtered] == ["S002"]
+
+
+def test_產出手機PDF並使用快取(tmp_path, monkeypatch):
+    data = make_library(tmp_path, [("S001", "小手拉大手", "梁靜茹")], ready=["S001"])
+    calls = []
+
+    def fake_pdf(song_id, data_dir, out_path):
+        calls.append((song_id, out_path))
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        with open(out_path, "wb") as f:
+            f.write(b"%PDF-1.4\n")
+        return out_path
+
+    monkeypatch.setattr(colab_app, "build_song_pdf", fake_pdf)
+    monkeypatch.setattr(colab_app, "is_fresh", lambda path, sid, d: os.path.exists(path))
+    first = colab_app.song_pdf_path("S001", data)
+    second = colab_app.song_pdf_path("S001", data)
+    assert first == second
+    assert first.endswith("S001_小手拉大手.pdf")
+    assert os.path.exists(first)
+    assert len(calls) == 1
+
+
+def test_PDF檔名清理非法字元(tmp_path, monkeypatch):
+    data = make_library(tmp_path, [("S001", "A/B:歌*名?", "歌手")], ready=["S001"])
+
+    def fake_pdf(song_id, data_dir, out_path):
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        with open(out_path, "wb") as f:
+            f.write(b"%PDF")
+        return out_path
+
+    monkeypatch.setattr(colab_app, "build_song_pdf", fake_pdf)
+    path = colab_app.song_pdf_path("S001", data)
+    name = os.path.basename(path)
+    assert "/" not in name and ":" not in name and "*" not in name and "?" not in name
+    assert name.startswith("S001_") and name.endswith(".pdf")
+
+
+def test_未處理歌曲不產出PDF與互動譜網址(tmp_path):
+    data = make_library(tmp_path, [("S001", "新歌", "某人")])
+    assert colab_app.song_pdf_path("S001", data) is None
+    assert colab_app.sheet_page_url("S001", data, "https://a.example") == ""
+    assert "尚未處理" in colab_app.song_actions_html("S001", data, "https://a.example")
+
+
+def test_互動譜新分頁網址含正確前綴與編碼(tmp_path, monkeypatch):
+    data = make_library(tmp_path, [("S001", "小手拉大手", "梁靜茹")], ready=["S001"])
+    page = tmp_path / "sheets" / "S001_web.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(colab_app, "build_sheet", lambda song_id, data_dir: str(page))
+    url_full = colab_app.sheet_page_url("S001", data, "https://a.example/")
+    assert url_full.startswith("https://a.example/gradio_api/file=")
+    assert url_full.endswith("S001_web.html")
+    url_rel = colab_app.sheet_page_url("S001", data, "")
+    assert url_rel.startswith("/gradio_api/file=")
+
+
+def test_歌曲操作區包含互動譜新分頁按鈕與PDF預覽連結(tmp_path, monkeypatch):
+    data = make_library(tmp_path, [("S001", "小手拉大手", "梁靜茹")], ready=["S001"])
+    page = tmp_path / "sheets" / "S001_web.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("<html></html>", encoding="utf-8")
+    pdf = tmp_path / "pdf" / "S001_小手拉大手.pdf"
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(b"%PDF")
+    monkeypatch.setattr(colab_app, "build_sheet", lambda song_id, data_dir: str(page))
+    monkeypatch.setattr(colab_app, "song_pdf_path", lambda song_id, data_dir: str(pdf))
+
+    empty_html = colab_app.song_actions_html(None, data, "https://a.example")
+    assert "選擇" in empty_html
+
+    card = colab_app.song_actions_html("S001", data, "https://a.example")
+    assert "小手拉大手" in card and "梁靜茹" in card
+    assert 'target="_blank"' in card
+    assert "https://a.example/gradio_api/file=" in card
+    assert "互動譜" in card and "PDF" in card
