@@ -22,6 +22,24 @@ TIMEOUT = 15
 COVER_WORDS = ("翻唱", "cover", "Cover", "COVER", "live", "Live", "LIVE", "版")
 
 
+_T2S = None
+
+
+def to_simplified(text):
+    """繁轉簡（LRCLIB 備援搜尋用）；未安裝 OpenCC 時原樣回傳。"""
+    global _T2S
+    if _T2S is None:
+        try:
+            import opencc
+            try:
+                _T2S = opencc.OpenCC("tw2s")
+            except Exception:
+                _T2S = opencc.OpenCC("t2s")
+        except ImportError:
+            _T2S = False
+    return _T2S.convert(text) if _T2S and text else (text or "")
+
+
 def simplify_artist(artist):
     """「黃志宏翻唱」「梁靜茹 Live」這類寫法：去掉翻唱、cover 等字，留下人名。"""
     text = artist or ""
@@ -100,6 +118,15 @@ def fetch_lyrics_synced(title, artist="", duration=None):
     attempts.append({"track_name": title})
     attempts.append({"q": f"{title} {person}".strip()})
 
+    # 若 LRCLIB 收錄為簡體歌名／歌手名，補一組簡體備援搜尋
+    s_title, s_person = to_simplified(title), to_simplified(person)
+    if (s_title, s_person) != (title, person):
+        if s_person:
+            attempts.append({"track_name": s_title, "artist_name": s_person})
+        if s_title != title:
+            attempts.append({"track_name": s_title})
+        attempts.append({"q": f"{s_title} {s_person}".strip()})
+
     candidates, errors = {}, []
     for params in attempts:
         try:
@@ -122,4 +149,11 @@ def fetch_lyrics_synced(title, artist="", duration=None):
     synced = best.get("syncedLyrics") or ""
     if synced:
         note += "，含同步時間"
-    return "\n".join(clean_user_lyrics(lyrics_text(best))), note, synced
+    cleaned = clean_user_lyrics(lyrics_text(best), title=title, artist=person or best.get("artistName", ""))
+    if best.get("trackName") or best.get("artistName"):
+        cleaned = clean_user_lyrics(
+            "\n".join(cleaned),
+            title=best.get("trackName") or title,
+            artist=best.get("artistName") or person,
+        )
+    return "\n".join(cleaned), note, synced

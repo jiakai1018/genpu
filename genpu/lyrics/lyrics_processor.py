@@ -277,23 +277,66 @@ def split_line(chars):
 CREDIT_WORDS = ("作詞", "作曲", "編曲", "詞", "曲", "演唱", "原唱", "製作", "監製", "和聲", "合聲", "吉他", "鋼琴",
                 "貝斯", "鼓", "弦樂", "混音", "母帶", "錄音", "配唱", "OP", "SP", "Lyric", "Lyrics", "Composer",
                 "Arrange", "Produce", "Mix", "Master", "Vocal", "Guitar", "Piano", "Bass", "Drum", "Record")
+NOISE_PATTERNS = (
+    re.compile(r"\blrc\s*(generated|made|produced)?\s*by\b", re.I),
+    re.compile(r"^(produced|made|arranged|composed|written|lyrics?)\s+by\b", re.I),
+    re.compile(r"(歌詞提供|動態歌詞|魔鏡歌詞網|轉載來自|mojim|qq音樂|網易雲音樂|kkbox|此歌曲為沒有填詞|純音樂\s*[,，]?\s*請欣賞)", re.I),
+)
 
 
-def clean_user_lyrics(text):
-    """貼上或從網路找到的歌詞：簡轉繁，去掉空行、[副歌]、作詞作曲等製作名單，一行一句。"""
+VARIANT_MAP = str.maketrans("傑臺裏爲着麼峯羣", "杰台裡為著么峰群")
+
+
+def _norm_key(text):
+    """轉繁、正規化常見異體字並移除空白與標點，方便比對標題／歌手雜訊行。"""
+    s = to_traditional(text or "").translate(VARIANT_MAP).lower()
+    return "".join(ch for ch in s if not is_punctuation(ch) and not ch.isspace())
+
+
+def is_noise_lyric_line(line, title="", artist="", at_head=False):
+    """判斷一行是否為 LRC 署名、製作名單，或「歌手 - 歌名」這類非歌詞標題行。"""
+    text = to_traditional((line or "").strip())
+    if not text:
+        return True
+    if re.match(r"^[\[【(（].*[\]】)）]$", text):
+        return True
+    if any(pat.search(text) for pat in NOISE_PATTERNS):
+        return True
+    head = re.match(r"^([^：:]{1,16})[：:]", text)
+    if head and any(word.lower() in head.group(1).lower() for word in CREDIT_WORDS):
+        return True
+
+    key = _norm_key(text)
+    if not key:
+        return True
+    title_key = _norm_key(title)
+    artist_key = _norm_key(artist)
+    # 單獨只有歌手名，或是「歌手＋歌名／歌名＋歌手」組合行（不論位置皆非歌詞）
+    if artist_key and key == artist_key:
+        return True
+    if title_key and artist_key and key in (title_key + artist_key, artist_key + title_key):
+        return True
+    # 尚未進入正式歌詞前的開頭單獨歌名行（例：《晴天》）；副歌裡唱到歌名則保留不刪
+    if at_head and title_key and key == title_key:
+        return True
+    return False
+
+
+def clean_user_lyrics(text, title="", artist=""):
+    """貼上或從網路找到的歌詞：簡轉繁，去掉空行、[副歌]、作詞作曲、LRC 署名與開頭歌名歌手行，一行一句。"""
     lines = []
-    for line in text.splitlines():
-        line = to_traditional(line.strip())
+    for raw in (text or "").splitlines():
+        line = to_traditional(raw.strip())
         if not line:
             continue
-        if re.match(r"^[\[【(（].*[\]】)）]$", line):
+        if is_noise_lyric_line(line, title=title, artist=artist, at_head=(len(lines) == 0)):
             continue
-        head = re.match(r"^([^：:]{1,16})[：:]", line)
-        if head and any(word.lower() in head.group(1).lower() for word in CREDIT_WORDS):
+        cleaned = re.sub(r"[\[【(（][^\]】)）]*[\]】)）]", "", line).strip()
+        if not cleaned or is_punctuation(cleaned):
             continue
-        line = re.sub(r"[\[【(（][^\]】)）]*[\]】)）]", "", line).strip()
-        if line and not is_punctuation(line):
-            lines.append(line)
+        if is_noise_lyric_line(cleaned, title=title, artist=artist, at_head=(len(lines) == 0)):
+            continue
+        lines.append(cleaned)
     return lines
 
 
@@ -363,7 +406,7 @@ def lrc_path(song_id, data_dir="data"):
     return os.path.join(data_dir, "lyrics", f"{song_id}.lrc")
 
 
-def apply_lrc_anchor(song_id, lines, data_dir="data"):
+def apply_lrc_anchor(song_id, lines, data_dir="data", title="", artist=""):
     """有 LRCLIB 同步歌詞（data/lyrics/S001.lrc）時，用它修正對錯的句子。"""
     global LAST_ANCHOR_NOTE
     LAST_ANCHOR_NOTE = ""
@@ -372,7 +415,7 @@ def apply_lrc_anchor(song_id, lines, data_dir="data"):
         return lines
     from genpu.lyrics.lrc_anchor import anchor_lines, parse_lrc
     with open(path, encoding="utf-8") as f:
-        entries = parse_lrc(f.read())
+        entries = parse_lrc(f.read(), title=title, artist=artist)
     lines, LAST_ANCHOR_NOTE = anchor_lines(lines, entries, convert=to_traditional)
     print(f"[歌詞] {LAST_ANCHOR_NOTE}")
     return lines
@@ -380,10 +423,13 @@ def apply_lrc_anchor(song_id, lines, data_dir="data"):
 
 def process_lyrics(song_id, lyrics_text=None, data_dir="data", model_size="medium"):
     """組內約定的介面。回傳 SRT 路徑。"""
+    from genpu.core.library import get_song
+    song = get_song(song_id, data_dir) or {}
+    title, artist = song.get("title", ""), song.get("artist", "")
     vocals, _ = separate(song_id, data_dir)
-    user_lines = clean_user_lyrics(lyrics_text) if lyrics_text and lyrics_text.strip() else None
+    user_lines = clean_user_lyrics(lyrics_text, title=title, artist=artist) if lyrics_text and lyrics_text.strip() else None
     lines = transcribe(vocals, model_size, user_lines)
-    lines = apply_lrc_anchor(song_id, lines, data_dir)
+    lines = apply_lrc_anchor(song_id, lines, data_dir, title=title, artist=artist)
     srt_path = write_outputs(song_id, lines, data_dir)
     mode = "對齊使用者歌詞" if user_lines else "Whisper 辨識"
     print(f"[歌詞] {song_id}：{mode}，共 {len(lines)} 句，已存到 {srt_path}")
