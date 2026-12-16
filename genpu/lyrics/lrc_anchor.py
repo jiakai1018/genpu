@@ -24,8 +24,10 @@ from genpu.lyrics.lyrics_processor import is_noise_lyric_line
 LRC_TIME = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
 MATCH_RATIO = 0.6      # 文字相似度至少 60% 才算同一句
 LOOKAHEAD = 6          # 往後找幾句 LRC
-INLIER = 1.0           # 和整體時間差相差 1 秒內＝對得上
-MIN_AGREE = 0.5        # 至少一半的句子對得上才相信這份 LRC
+INLIER = 1.5           # 和整體時間差相差 1.5 秒內＝對得上
+MIN_AGREE = 0.5        # 一般情況至少一半的句子對得上才相信這份 LRC
+MIN_AGREE_LARGE = 0.3  # 若至少 5 句彼此高度一致（例：台語歌或局部崩潰），三成以上即採用
+MIN_INLIERS_LARGE = 5
 FIX_AFTER = 1.5        # 句子開頭離 LRC 預測超過 1.5 秒才修正
 DEFAULT_CHAR_SEC = 0.28  # 崩潰壓縮句重新展開時的預設每字秒數
 
@@ -76,14 +78,22 @@ def match_lines(lines, entries, convert=lambda s: s):
 
 
 def fit(pairs, lines):
-    """用對得上的句子擬合「我的時間 ≈ a × LRC 時間 + b」。回傳 (a, b, 對得上的比例) 或 None。"""
+    """用 1D RANSAC 找出最大一致時間差群組，擬合「我的時間 ≈ a × LRC 時間 + b」。回傳 (a, b, 對得上的比例) 或 None。"""
     if len(pairs) < 4:
         return None
-    gaps = [lines[i][0]["start"] - t for i, t in pairs]
-    middle = statistics.median(gaps)
-    inliers = [(t, lines[i][0]["start"]) for (i, t), g in zip(pairs, gaps) if abs(g - middle) <= INLIER]
+    # 忽略明顯崩潰壓縮的句子當基準，避免多句擠在同一秒干擾群組搜尋
+    scored = [(i, t, lines[i][0]["start"] - t) for i, t in pairs]
+    best_inliers = []
+    for i0, _, g0 in scored:
+        if _is_squeezed(lines[i0]):
+            continue
+        group = [(t, lines[i][0]["start"]) for i, t, g in scored if not _is_squeezed(lines[i]) and abs(g - g0) <= INLIER]
+        if len(group) > len(best_inliers):
+            best_inliers = group
+    inliers = best_inliers
     agree = len(inliers) / len(pairs)
-    if agree < MIN_AGREE or len(inliers) < 3:
+    enough = (agree >= MIN_AGREE and len(inliers) >= 3) or (agree >= MIN_AGREE_LARGE and len(inliers) >= MIN_INLIERS_LARGE)
+    if not enough:
         return None
     xs, ys = [x for x, _ in inliers], [y for _, y in inliers]
     mx, my = statistics.fmean(xs), statistics.fmean(ys)
@@ -170,13 +180,25 @@ def _fix_unpaired_squeezed(lines, paired_indices):
         i = j + 1
 
 
+def _trim_line_end(chars, max_end):
+    """前句尾音被 AI 異常拖太長蓋過下一句時，將前句等比例收進 max_end 之內。"""
+    start, end = chars[0]["start"], chars[-1]["end"]
+    if end <= max_end or max_end <= start + 0.15:
+        return chars
+    scale = (max_end - start) / max(end - start, 0.01)
+    return [dict(ch, start=round(start + (ch["start"] - start) * scale, 3),
+                 end=round(start + (ch["end"] - start) * scale, 3)) for ch in chars]
+
+
 def anchor_lines(lines, entries, convert=lambda s: s):
     if not lines or not entries:
         return lines, "沒有同步歌詞，略過錨點校正"
     pairs = match_lines(lines, entries, convert)
     model = fit(pairs, lines)
     if model is None:
-        return lines, f"同步歌詞和這個音檔對不上（{len(pairs)}/{len(lines)} 句配對），維持 AI 對齊"
+        cleaned = [list(chars) for chars in lines]
+        _fix_unpaired_squeezed(cleaned, set())
+        return cleaned, f"同步歌詞和這個音檔對不上（{len(pairs)}/{len(lines)} 句配對），維持 AI 對齊"
     a, b, agree = model
     lines = [list(chars) for chars in lines]
     targets = {i: a * t + b for i, t in pairs}
@@ -191,8 +213,11 @@ def anchor_lines(lines, entries, convert=lambda s: s):
         limit = _next_limit(lines, targets, i, target)
         if limit is not None and target >= limit - 0.2:
             continue
-        if i > 0 and target < prev_end - 0.5:
-            continue
+        if i > 0 and target < prev_end - 0.05:
+            # 若是前句尾音拖太長蓋到 target，先收短前句；若 target 比前句起點還早才跳過
+            if target <= lines[i - 1][0]["start"] + 0.25:
+                continue
+            lines[i - 1] = _trim_line_end(lines[i - 1], target - 0.05)
         lines[i] = move_line(lines[i], target, limit)
         fixed.append(i + 1)
     _fix_unpaired_squeezed(lines, set(targets))

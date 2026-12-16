@@ -282,6 +282,9 @@ NOISE_PATTERNS = (
     re.compile(r"^(produced|made|arranged|composed|written|lyrics?)\s+by\b", re.I),
     re.compile(r"(歌詞提供|動態歌詞|魔鏡歌詞網|轉載來自|mojim|qq音樂|網易雲音樂|kkbox|此歌曲為沒有填詞|純音樂\s*[,，]?\s*請欣賞)", re.I),
 )
+HEAD_NOISE_PATTERNS = (
+    re.compile(r"(主題曲|片頭曲|片尾曲|插曲|推廣曲|宣傳曲|原聲帶|\bost\b)", re.I),
+)
 
 
 VARIANT_MAP = str.maketrans("傑臺裏爲着麼峯羣", "杰台裡為著么峰群")
@@ -301,6 +304,8 @@ def is_noise_lyric_line(line, title="", artist="", at_head=False):
     if re.match(r"^[\[【(（].*[\]】)）]$", text):
         return True
     if any(pat.search(text) for pat in NOISE_PATTERNS):
+        return True
+    if at_head and any(pat.search(text) for pat in HEAD_NOISE_PATTERNS):
         return True
     head = re.match(r"^([^：:]{1,16})[：:]", text)
     if head and any(word.lower() in head.group(1).lower() for word in CREDIT_WORDS):

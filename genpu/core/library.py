@@ -88,6 +88,46 @@ def add_song(file_path, title, artist="", data_dir="data", youtube=""):
     return song_id
 
 
+def delete_song(song_id, data_dir="data", backup_audio_dir=None):
+    """安全移除一首歌：從 songs.csv 移出（先備份），並將所有相關檔案移入 data/_trash/（不直接永久刪除）。
+    若提供 backup_audio_dir，移除前會先複製一份原始音檔到該資料夾。回傳回收區資料夾路徑。"""
+    import time
+    songs = list_songs(data_dir)
+    target = next((s for s in songs if s["song_id"] == song_id), None)
+    if target is None:
+        raise KeyError(f"曲庫裡找不到 {song_id}")
+
+    ts = int(time.time())
+    if backup_audio_dir and target.get("audio_path"):
+        src_audio = os.path.join(data_dir, target["audio_path"])
+        if os.path.exists(src_audio):
+            os.makedirs(backup_audio_dir, exist_ok=True)
+            ext = os.path.splitext(src_audio)[1]
+            safe_title = re.sub(r'[\\/:*?"<>|\r\n]+', "", (target.get("title") or "").strip())
+            dst_name = f"{song_id}_{safe_title}{ext}" if safe_title else f"{song_id}{ext}"
+            shutil.copy2(src_audio, os.path.join(backup_audio_dir, dst_name))
+
+    csv_path = songs_path(data_dir)
+    if os.path.exists(csv_path):
+        shutil.copy2(csv_path, f"{csv_path}.bak_{ts}")
+
+    trash_dir = os.path.join(data_dir, "_trash", f"{ts}_{song_id}")
+    os.makedirs(trash_dir, exist_ok=True)
+    pattern = re.compile(rf"^{re.escape(song_id)}([._].*)$")
+    for sub in ("audio", "separated", "lyrics", "chords", "play", "final", "sheets", "pdf"):
+        folder = os.path.join(data_dir, sub)
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            if pattern.match(name):
+                dst_sub = os.path.join(trash_dir, sub)
+                os.makedirs(dst_sub, exist_ok=True)
+                shutil.move(os.path.join(folder, name), os.path.join(dst_sub, name))
+
+    write_songs([s for s in songs if s["song_id"] != song_id], data_dir)
+    return trash_dir
+
+
 def song_summary(song, data_dir="data"):
     """歌曲庫卡片要用的資料：調性、和弦種類數、歌詞全文（搜尋用）、有沒有譜。"""
     song_id = song["song_id"]

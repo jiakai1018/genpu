@@ -36,6 +36,18 @@ def test_異體字歌手名如周傑倫晴天也能過濾():
     assert clean_user_lyrics(raw, title="晴天", artist="周杰倫") == ["故事的小黃花"]
 
 
+def test_開頭影視主題曲介紹行會被過濾():
+    raw = "\n".join([
+        "鄧紫棋",
+        "光年之外",
+        "電影Passengers中國區主題曲",
+        "感受停在我髮端的指尖",
+        "主題曲這三個字在正式歌詞裡不會被刪",
+    ])
+    lines = clean_user_lyrics(raw, title="光年之外", artist="鄧紫棋")
+    assert lines == ["感受停在我髮端的指尖", "主題曲這三個字在正式歌詞裡不會被刪"]
+
+
 def test_副歌唱到歌名本身不會被誤刪():
     raw = "\n".join([
         "五月天 - 突然好想你",
@@ -174,3 +186,66 @@ def test_夾在中間未配對但擠在舊時間的句子自動內插修正():
     assert abs(fixed[4][0]["start"] - 32.0) < 0.5
     assert fixed[4][-1]["end"] <= fixed[5][0]["start"] + 0.05
     assert fixed[5][-1]["end"] <= fixed[6][0]["start"]
+
+
+def test_AI對齊偏多但仍有五句以上與LRC一致時應採用錨點修回崩潰句():
+    # 模擬 S012 台語歌：14 句中只有 5 句在 1.5s 內（36%），其餘 AI 偏掉或擠在 42.7s
+    texts = [f"第{i}句歌詞內容文字" for i in range(1, 15)]
+    lrc_times = [12, 16, 20, 24, 28, 32, 36, 42, 48, 53, 58, 63, 68, 74]
+    # 前 5 句準確（inliers = 5/14 = 35.7%），後 9 句 AI 崩潰或大幅偏移
+    ai_starts = [12.1, 16.2, 20.0, 24.3, 28.1, 42.7, 42.7, 42.7, 42.7, 42.7, 42.7, 42.7, 42.7, 79.0]
+    lines = [make_line(t, s, dur=(0.04 if s == 42.7 else None)) for t, s in zip(texts, ai_starts)]
+    lrc = "\n".join(f"[{int(tm//60):02d}:{tm%60:05.2f}]{txt}" for tm, txt in zip(lrc_times, texts))
+    fixed, note = lrc_anchor.anchor_lines(lines, lrc_anchor.parse_lrc(lrc))
+    assert "修正了" in note
+    assert abs(fixed[8][0]["start"] - 48.0) < 0.8
+    assert abs(fixed[9][0]["start"] - 53.0) < 0.8
+    assert all(fixed[i][0]["start"] < fixed[i + 1][0]["start"] for i in range(len(fixed) - 1))
+
+
+def test_前句尾音異常拖長時修剪前句並正常修正下一句():
+    # 前 4 句正常，第 5 句拖長蓋過第 6 句的 LRC 時間（35s），第 6 句被擠到 45s
+    lines = [
+        make_line("第一句正常歌詞", 10.0),
+        make_line("第二句正常歌詞", 15.0),
+        make_line("第三句正常歌詞", 20.0),
+        make_line("第四句正常歌詞", 25.0),
+        make_line("第五句尾音異常拖超長", 30.0, dur=12.0),  # 30s ~ 42s 蓋過 35s！
+        make_line("第六句被擠到太後面", 45.0, dur=0.05),
+        make_line("第七句正常歌詞", 50.0),
+    ]
+    lrc = "\n".join([
+        "[00:10.00]第一句正常歌詞",
+        "[00:15.00]第二句正常歌詞",
+        "[00:20.00]第三句正常歌詞",
+        "[00:25.00]第四句正常歌詞",
+        "[00:30.00]第五句尾音異常拖超長",
+        "[00:35.00]第六句被擠到太後面",
+        "[00:50.00]第七句正常歌詞",
+    ])
+    fixed, _ = lrc_anchor.anchor_lines(lines, lrc_anchor.parse_lrc(lrc))
+    assert abs(fixed[5][0]["start"] - 35.0) < 0.5
+    assert fixed[4][-1]["end"] <= fixed[5][0]["start"]
+
+
+def test_delete_song安全移入回收區不動其他歌曲(tmp_path):
+    import csv
+    from genpu.core.library import FIELDS, delete_song, list_songs
+
+    data = str(tmp_path)
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "chords").mkdir()
+    (tmp_path / "audio" / "S001.mp3").write_bytes(b"a1")
+    (tmp_path / "audio" / "S017.m4a").write_bytes(b"a17")
+    (tmp_path / "chords" / "S017.csv").write_text("start,end,chord\n", encoding="utf-8")
+    with open(tmp_path / "songs.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerow({"song_id": "S001", "title": "甲", "artist": "乙", "source": "upload", "audio_path": "audio/S001.mp3"})
+        w.writerow({"song_id": "S017", "title": "錄音", "artist": "未填", "source": "upload", "audio_path": "audio/S017.m4a"})
+
+    trash_dir = delete_song("S017", data)
+    assert [s["song_id"] for s in list_songs(data)] == ["S001"]
+    assert (tmp_path / "audio" / "S001.mp3").exists()
+    assert not (tmp_path / "audio" / "S017.m4a").exists()
+    assert (tmp_path / "_trash").exists() and trash_dir.startswith(str(tmp_path / "_trash"))
