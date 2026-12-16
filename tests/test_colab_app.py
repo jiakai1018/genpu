@@ -64,3 +64,45 @@ def test_iframe_換成對外網址前綴(tmp_path, monkeypatch):
 def test_沒譜面資料時回提示(tmp_path):
     data = make_library(tmp_path, [("S001", "甲", "乙")])
     assert "尚未處理" in colab_app.sheet_frame("S001", data)
+
+
+def test_沒勾權利不能送出():
+    with pytest.raises(ValueError, match="我有權使用"):
+        colab_app.check_upload("/x/a.mp3", "歌", False)
+
+
+def test_沒音檔不能送出():
+    with pytest.raises(ValueError, match="請選擇音檔"):
+        colab_app.check_upload(None, "歌", True)
+
+
+def test_歌名空白用檔名():
+    assert colab_app.check_upload("/x/我的歌.mp3", "   ", True) == "我的歌"
+
+
+def test_處理成功回傳編號與完成訊息(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(colab_app, "add_song", lambda path, title, artist, data_dir: calls.update(add=(path, title, artist, data_dir)) or "S009")
+
+    def fake_process(song_id, lyrics, model_size, method, progress):
+        calls["process"] = (song_id, lyrics, model_size, method, progress)
+        return "path", []
+
+    monkeypatch.setattr(colab_app, "process_song", fake_process)
+    song_id, message = colab_app.add_and_process("/x/a.mp3", "歌", "手", "詞", "small", "deep", True, "/d", progress="P")
+    assert song_id == "S009" and "完成" in message
+    assert calls["add"] == ("/x/a.mp3", "歌", "手", "/d")
+    assert calls["process"] == ("S009", "詞", "small", "deep", "P")
+
+
+def test_處理失敗歌仍保留並提示重試(monkeypatch):
+    added = []
+    monkeypatch.setattr(colab_app, "add_song", lambda *args: added.append(args) or "S009")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(colab_app, "process_song", boom)
+    song_id, message = colab_app.add_and_process("/x/a.mp3", "歌", "", "", "small", "deep", True, "/d")
+    assert song_id == "S009" and "boom" in message and "可重試" in message
+    assert len(added) == 1

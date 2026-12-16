@@ -6,8 +6,9 @@ gradio 只在 build_app、launch 裡才匯入。
 import html
 import os
 
-from library import list_songs
+from library import add_song, list_songs
 from lyrics_fetcher import normalise
+from pipeline import process_song
 from sheet_builder import build_sheet
 
 AUDIO_PREFIX = 'src="/gradio_api/file='
@@ -33,3 +34,23 @@ def sheet_frame(song_id, data_dir, base_url=""):
         page = f.read()
     page = page.replace(AUDIO_PREFIX, f'src="{base_url.rstrip("/")}/gradio_api/file=')
     return f'<iframe srcdoc="{html.escape(page, quote=True)}" style="width:100%;height:85vh;border:0"></iframe>'
+
+
+def check_upload(path, title, rights):
+    """檢查上傳表單，回傳要用的歌名；不合法就拋 ValueError（繁體中文訊息）。"""
+    if not rights:
+        raise ValueError("請先勾選「我有權使用這個音檔」")
+    if not path:
+        raise ValueError("請選擇音檔")
+    return (title or "").strip() or os.path.splitext(os.path.basename(path))[0]
+
+
+def add_and_process(path, title, artist, lyrics, model_size, method, rights, data_dir, progress=None):
+    """驗證 → 加入曲庫 → 辨識。回傳 (編號, 訊息)；辨識失敗時歌仍留在曲庫，可重試。"""
+    title = check_upload(path, title, rights)
+    song_id = add_song(path, title, artist, data_dir)
+    try:
+        process_song(song_id, lyrics, model_size, method, progress)
+    except Exception as error:
+        return song_id, f"處理失敗：{type(error).__name__}: {error}。歌已加入曲庫，可重試。"
+    return song_id, f"{song_id}《{title}》處理完成，已加入曲庫。"
