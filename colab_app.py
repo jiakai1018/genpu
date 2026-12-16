@@ -95,8 +95,10 @@ def stop_ngrok():
 def start_ngrok(port, domain="", token=None):
     """先關舊通道，再把本機埠接到 ngrok，回傳 https 網址。domain 留空則由 ngrok 配隨機網址。"""
     stop_ngrok()
-    from pyngrok import ngrok
-    ngrok.set_auth_token(token or read_ngrok_token())
+    from pyngrok import conf, ngrok
+    token = token or read_ngrok_token()
+    conf.get_default().auth_token = token
+    ngrok.set_auth_token(token)
     options = {"domain": domain} if domain else {}
     return ngrok.connect(port, **options).public_url
 
