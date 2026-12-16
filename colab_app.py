@@ -74,11 +74,11 @@ def read_ngrok_token(secret_getter=None, env=None):
             token = secret_getter("NGROK_TOKEN")
         except Exception:
             token = None
-        if token:
-            return token
+        if token and token.strip():
+            return token.strip()
     token = env.get("NGROK_TOKEN")
-    if token:
-        return token
+    if token and token.strip():
+        return token.strip()
     raise RuntimeError(TOKEN_HELP)
 
 
@@ -173,7 +173,12 @@ def launch(data_dir, link_mode="none", auth=None, ngrok_domain=""):
     _, local_url, share_url = demo.launch(share=(link_mode == "gradio"), prevent_thread_lock=True,
                                           allowed_paths=[os.path.abspath(data_dir)], auth=auth)
     if link_mode == "ngrok":
-        base["url"] = start_ngrok(demo.server_port, ngrok_domain, token)
+        try:
+            base["url"] = start_ngrok(demo.server_port, ngrok_domain, token)
+        except Exception:
+            demo.close()
+            _running["demo"] = None
+            raise
     elif link_mode == "gradio":
         base["url"] = share_url.rstrip("/")
     url = base["url"] or local_url

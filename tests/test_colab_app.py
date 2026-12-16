@@ -170,3 +170,30 @@ def test_launch_資料夾與辨識流程不一致時報錯(tmp_path, monkeypatch
     monkeypatch.setattr(pipeline, "DATA_DIR", "/somewhere/else")
     with pytest.raises(RuntimeError, match="SONG_DATA_DIR"):
         colab_app.launch(str(tmp_path), link_mode="none")
+
+
+def test_權杖前後空白會被去掉():
+    assert colab_app.read_ngrok_token(lambda key: "  tok\n", {}) == "tok"
+    assert colab_app.read_ngrok_token(lambda key: None, {"NGROK_TOKEN": " env-tok \n"}) == "env-tok"
+
+
+def test_ngrok啟動失敗時關掉已開的網頁(tmp_path, monkeypatch):
+    import pipeline
+    import types
+
+    closed = []
+    fake_demo = types.SimpleNamespace(launch=lambda **kw: (None, "http://127.0.0.1:7860/", None),
+                                      server_port=7860, close=lambda: closed.append(True))
+    monkeypatch.setattr(pipeline, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(colab_app, "read_ngrok_token", lambda *a, **k: "tok")
+    monkeypatch.setattr(colab_app, "build_app", lambda *a, **k: fake_demo)
+    monkeypatch.setattr(colab_app, "stop_ngrok", lambda: None)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("ngrok 拒絕")
+
+    monkeypatch.setattr(colab_app, "start_ngrok", fail)
+    with pytest.raises(RuntimeError, match="ngrok 拒絕"):
+        colab_app.launch(str(tmp_path), "ngrok")
+    assert closed == [True]
+    assert colab_app._running["demo"] is None
