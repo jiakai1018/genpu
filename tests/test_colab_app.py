@@ -4,8 +4,7 @@ import os
 
 import pytest
 
-import colab_app
-
+from genpu.app import colab_app
 FIELDS = ["song_id", "title", "artist", "source", "audio_path", "license", "youtube", "yt_offset"]
 
 
@@ -165,8 +164,7 @@ def test_launch_ngrok讀不到權杖時在啟動前報錯(tmp_path, monkeypatch)
 
 
 def test_launch_資料夾與辨識流程不一致時報錯(tmp_path, monkeypatch):
-    import pipeline
-
+    from genpu.core import pipeline
     monkeypatch.setattr(pipeline, "DATA_DIR", "/somewhere/else")
     with pytest.raises(RuntimeError, match="SONG_DATA_DIR"):
         colab_app.launch(str(tmp_path), link_mode="none")
@@ -178,7 +176,7 @@ def test_權杖前後空白會被去掉():
 
 
 def test_ngrok啟動失敗時關掉已開的網頁(tmp_path, monkeypatch):
-    import pipeline
+    from genpu.core import pipeline
     import types
 
     closed = []

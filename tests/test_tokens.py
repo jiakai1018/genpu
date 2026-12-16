@@ -1,6 +1,5 @@
 """sheet_tokens.css 的測試：模板內嵌後變數不變。"""
-import sheet_builder
-
+from genpu.sheet import sheet_builder
 ORIGINAL_DECLARATIONS = [
     "--bg: #ffffff; --ink: #111827; --muted: #6b7280; --faint: #9ca3af; --line: #e5e7eb; --soft: #f9fafb;",
     "--accent: #2563eb; --accent-soft: #eff6ff; --accent-ink: #1d4ed8; --accent-line: #bfdbfe;",

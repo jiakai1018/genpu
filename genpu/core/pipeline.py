@@ -11,12 +11,12 @@ import argparse
 import os
 import traceback
 
-from chord_recognition import recognize_chords
-from library import get_song
-from lyrics_fetcher import fetch_lyrics_synced
-import lyrics_processor
-from lyrics_processor import lrc_path, process_lyrics, separate
-from sheet_builder import build_sheet
+from genpu.chords.chord_recognition import recognize_chords
+from genpu.core.library import get_song
+from genpu.lyrics.lyrics_fetcher import fetch_lyrics_synced
+from genpu.lyrics import lyrics_processor
+from genpu.lyrics.lyrics_processor import lrc_path, process_lyrics, separate
+from genpu.sheet.sheet_builder import build_sheet
 
 DATA_DIR = os.environ.get("SONG_DATA_DIR", "data")
 

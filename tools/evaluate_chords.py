@@ -2,7 +2,7 @@
 evaluate_chords.py — 計算和弦辨識正確率（TC6）
 
 用法：
-    python evaluate_chords.py 程式輸出.csv 參考答案
+    python -m tools.evaluate_chords 程式輸出.csv 參考答案
 
 參考答案有兩種寫法，擇一即可（和弦一律寫「實際音高」，有 Capo 要先換算）：
 
@@ -30,7 +30,7 @@ import os
 import re
 import sys
 
-from chord_tools import chord_name, parse_chord, to_triad
+from genpu.chords.chord_tools import chord_name, parse_chord, to_triad
 
 STEP = 0.1
 

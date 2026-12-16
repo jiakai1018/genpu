@@ -22,17 +22,18 @@ import tempfile
 from difflib import SequenceMatcher
 from urllib.parse import quote
 
-from chord_tools import chord_name, key_name, parse_chord, parse_key
-from library import get_song
-from lyrics_processor import is_punctuation, line_text, read_srt
+from genpu.chords.chord_tools import chord_name, key_name, parse_chord, parse_key
+from genpu.core.library import get_song
+from genpu.lyrics.lyrics_processor import is_punctuation, line_text, read_srt
 
 LEAD = 0.35            # 和弦比這句開始早 0.35 秒以內，還是算這一句的
 PHRASE_GAP = 0.3       # 同一句裡字與字停頓超過 0.3 秒，譜面上留一小段空白（分開唱的地方）
 CHAR_SLACK = 0.15      # 和弦比某個字早 0.15 秒以內，就放在這個字上
 INTERLUDE_GAP = 4.0    # 一句唱完後超過 4 秒才出現的和弦 → 放到間奏列
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))   # 專案根目錄（vendor/ 放在這裡）
 TEMPLATE = os.path.join(HERE, "sheet_template.html")
-SOUNDTOUCH = os.path.join(HERE, "vendor", "soundtouch.js")
+SOUNDTOUCH = os.path.join(ROOT, "vendor", "soundtouch.js")
 TOKENS = os.path.join(HERE, "sheet_tokens.css")
 OFFLINE_DIR = os.path.join(tempfile.gettempdir(), "genpu_offline")   # 離線版（含音檔）放暫存區，不佔雲端硬碟
 SIMILAR_LYRIC = 0.75    # 兩句歌詞相似度超過這個值，算「重複」
@@ -149,7 +150,7 @@ def load_bars(song_id, data_dir, chords, compute=True):
     if not audio or not os.path.exists(audio) or not chords:
         return []
     try:
-        from chord_postprocess import postprocess
+        from genpu.chords.chord_postprocess import postprocess
         segments = [(c["start"], c["end"], tuple(c["chord"])) for c in chords]
         _, info = postprocess(audio, segments, use_vote=False)
         with open(path, "w", encoding="utf-8") as f:

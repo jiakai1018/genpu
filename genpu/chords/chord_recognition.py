@@ -37,7 +37,7 @@ import os
 
 import numpy as np
 
-from chord_tools import (QUALITY_INTERVALS, chord_name, key_from_chords, key_name,
+from genpu.chords.chord_tools import (QUALITY_INTERVALS, chord_name, key_from_chords, key_name,
                          parse_chord, to_triad, uses_flats)
 
 SR = 22050
@@ -303,7 +303,7 @@ def recognize_chords(song_id, data_dir="data", method="deep", mode="full", use_v
     out_path = os.path.join(data_dir, "chords", f"{song_id}.csv")
     try:
         import json
-        from chord_postprocess import postprocess
+        from genpu.chords.chord_postprocess import postprocess
         originals = glob.glob(os.path.join(data_dir, "audio", f"{song_id}.*"))
         segments, beat_info = postprocess(originals[0] if originals else audio_path, segments, use_vote=use_vote)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)

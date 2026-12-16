@@ -5,8 +5,7 @@ import re
 
 import pytest
 
-import sheet_builder
-
+from genpu.sheet import sheet_builder
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "sheet_sample.json")
 

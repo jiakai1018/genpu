@@ -39,7 +39,7 @@ Demucs 分離人聲 → LRCLIB 找歌詞（或使用你貼上的歌詞）→ sta
 ## 輸出
 - 筆記本內嵌的譜面頁（單一 HTML，音檔以 base64 內嵌；能否完全離線：未驗證）
 - `MyDrive/genpu_colab/output/<編號>.html`（並自動觸發下載）：**電腦用、可播放**（內含音檔、跟著捲動、變調）
-- `MyDrive/genpu_colab/output/<編號>.pdf`（並自動觸發下載）：**手機用、只能看**。歌詞、和弦（放在變換處的字上方）、小節線、段落標題、調性與 BPM；沒有音檔、不能播放或變調。由純 Python 的 `sheet_pdf.py`（reportlab）產生，不需要瀏覽器或 JavaScript
+- `MyDrive/genpu_colab/output/<編號>.pdf`（並自動觸發下載）：**手機用、只能看**。歌詞、和弦（放在變換處的字上方）、小節線、段落標題、調性與 BPM；沒有音檔、不能播放或變調。由純 Python 的 `genpu/sheet/sheet_pdf.py`（reportlab）產生，不需要瀏覽器或 JavaScript
 - 純文字預覽（印在筆記本）
 - `MyDrive/genpu_colab/data/final/<編號>.csv`：song_id, line_no, start, end, lyric, chords, chord_starts, key
 
@@ -57,16 +57,16 @@ Demucs 分離人聲 → LRCLIB 找歌詞（或使用你貼上的歌詞）→ sta
 - **（選用）曲庫網頁**：筆記本最後的選用格用 Gradio（Python）開一個網頁，可瀏覽整個曲庫、點一首開譜面頁播放，也能在網頁上新增歌曲（同一時間只處理一首）。`LINK_MODE` 可選 `none`（只在 Colab 內，預設）、`gradio`（臨時連結，有效時間以輸出為準）、`ngrok`（固定網址：自己到 ngrok 領免費網域填 `NGROK_DOMAIN`，權杖放在 Colab 左側「密鑰」的 `NGROK_TOKEN`，不要寫進儲存格）。`APP_USER`／`APP_PASSWORD` 都填才啟用登入。**沒設密碼時，任何拿到網址的人都能瀏覽曲庫、播放音檔、上傳歌曲占用 GPU，請勿公開。** 網站只在 Colab 工作階段開著時連得上。這一格才需要 `pip install gradio`（ngrok 模式另需 `pyngrok`），核心流程不需要。手機上能否順利開啟與播放、ngrok 與 Gradio 的實際行為：未驗證（見實測紀錄）。
 
 ### PDF 的字型
-reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-wqy-microhei`（文泉驛微米黑，黑體，和網頁譜面一樣是無襯線字）、`fonts-liberation`（英文字母、數字與和弦名稱用的 Liberation Sans）、`fonts-arphic-uming`（明體，只當備案）。`sheet_pdf.py` 中文先找文泉驛微米黑，再找 macOS／Windows 的黑體，明體排在後面，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）；英文與和弦另找 Liberation Sans／Arial／DejaVu Sans（matplotlib 內附），中英混排時逐段換字型。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。本機用 Debian 套件裡同一份 `wqy-microhei.ttc` 與 Liberation Sans 驗證過版面；Colab 上的實際路徑與字形：未驗證（先前 Colab 實測已確認 `fonts-arphic-uming` 裝在預期路徑）。
+reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-wqy-microhei`（文泉驛微米黑，黑體，和網頁譜面一樣是無襯線字）、`fonts-liberation`（英文字母、數字與和弦名稱用的 Liberation Sans）、`fonts-arphic-uming`（明體，只當備案）。`genpu/sheet/sheet_pdf.py` 中文先找文泉驛微米黑，再找 macOS／Windows 的黑體，明體排在後面，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）；英文與和弦另找 Liberation Sans／Arial／DejaVu Sans（matplotlib 內附），中英混排時逐段換字型。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。本機用 Debian 套件裡同一份 `wqy-microhei.ttc` 與 Liberation Sans 驗證過版面；Colab 上的實際路徑與字形：未驗證（先前 Colab 實測已確認 `fonts-arphic-uming` 裝在預期路徑）。
 
 ## 開發語言說明
-核心辨識（歌詞對齊、和弦、小節、排版）、PDF 與曲庫網頁（Gradio）都是 Python。成品譜面頁 `sheet_template.html` 內含手寫的播放介面 HTML／JavaScript（約 800 行）與第三方 `vendor/soundtouch.js`（LGPL，變調用）；頁面內容由 Python 產生後填進這個模板。
+核心辨識（歌詞對齊、和弦、小節、排版）、PDF 與曲庫網頁（Gradio）都是 Python。成品譜面頁 `genpu/sheet/sheet_template.html` 內含手寫的播放介面 HTML／JavaScript（約 800 行）與第三方 `vendor/soundtouch.js`（LGPL，變調用）；頁面內容由 Python 產生後填進這個模板。
 
 ## 打包
-`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL-2.1 授權，會被內嵌進輸出的 HTML 頁面）與其授權全文 `vendor/SOUNDTOUCH_LICENSE.txt`。這四個是非 Python 資產。測試工具（`run_chord_tests.py` 等）不在程式包內。
+`python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容是整個 `genpu` 套件（`core`、`lyrics`、`chords`、`sheet`、`app` 五個子資料夾，共 18 個 Python 檔，其中 6 個是各資料夾的 `__init__.py`），加上 `genpu/sheet/sheet_template.html`（譜面頁範本）、`genpu/sheet/sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL-2.1 授權，會被內嵌進輸出的 HTML 頁面）與其授權全文 `vendor/SOUNDTOUCH_LICENSE.txt`。這四個是非 Python 資產。這四個是非 Python 資產。測試工具（`tools/` 底下的 `run_chord_tests.py` 等）不在程式包內。
 
 ## 驗證狀態
-已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `pipeline`。
+已驗證：PDF 在本機（macOS，Songti 字型）可產生並轉成圖片檢視（版面、對齊、無豆腐塊）；筆記本是合法 JSON、所有程式格可編譯、打包檔可在不含儲存庫的環境匯入 `genpu.core.pipeline`。
 
 ## 已知未驗證
 - [ ] 實際在 Colab 端到端執行
@@ -83,8 +83,8 @@ reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`f
 ```bash
 git clone <GITHUB_URL> genpu && cd genpu
 pip install lv-chordia librosa soundfile numpy scipy
-python make_test_set.py
-python run_chord_tests.py                   # deep（lv-chordia），紀錄為 98.0%
-python run_chord_tests.py --method template # 模板法，紀錄為 80.2%
+python -m tools.make_test_set
+python -m tools.run_chord_tests            # deep（lv-chordia），紀錄為 98.0%
+python -m tools.run_chord_tests --method template # 模板法，紀錄為 80.2%
 ```
 在 Colab 的程式格裡，指令前面加 `!`（`cd` 改用 `%cd`）。deep 方法在 Colab 上的重跑：未驗證（本機沒有 lv-chordia）。

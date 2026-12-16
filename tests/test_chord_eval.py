@@ -4,10 +4,9 @@ import os
 
 import pytest
 
-import evaluate_chords
-import make_test_set
-import run_chord_tests
-
+from tools import evaluate_chords
+from tools import make_test_set
+from tools import run_chord_tests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNTH = [name for name, *_ in make_test_set.PROGRESSIONS]
 

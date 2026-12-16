@@ -2,7 +2,7 @@
 fit_reference.py — 參考答案只寫「每小節的和弦」（照 Kanpu 抄），程式自動找出速度和第一小節的秒數
 
 用法：
-    python fit_reference.py 程式輸出.csv answers/<歌名>_bars.txt --bar 1.8 2.2
+    python -m tools.fit_reference 程式輸出.csv answers/<歌名>_bars.txt --bar 1.8 2.2
 會在固定的範圍內搜尋「每小節秒數」與「起點」，讓參考答案和程式輸出對得最整齊，
 然後把找到的 bpm、offset 寫回參考答案檔的第一行設定，之後 run_chord_tests.py 就能直接用。
 只調整這兩個數字，和弦本身完全照譜，所以不會把錯的和弦「調成對的」。
@@ -13,8 +13,8 @@ import re
 
 import numpy as np
 
-from chord_tools import parse_chord, to_triad
-from evaluate_chords import read_bars, read_prediction
+from genpu.chords.chord_tools import parse_chord, to_triad
+from tools.evaluate_chords import read_bars, read_prediction
 
 STEP = 0.05
 

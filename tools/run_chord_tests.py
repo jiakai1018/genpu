@@ -9,10 +9,10 @@ run_chord_tests.py — 一次跑完所有測試歌，產生 TC6 正確率表
     調性正確答案寫在 answers/keys.csv（name,key），留空代表不計調性。
 
 用法：
-    python make_test_set.py                 # 第一次先產生合成測試組
-    python run_chord_tests.py                     # 深度學習模型 lv-chordia（預設）
-    python run_chord_tests.py --method template   # 第二版模板法（對照組）
-    python run_chord_tests.py --only syn8    # 只跑名稱含「syn8」的
+    python -m tools.make_test_set          # 第一次先產生合成測試組
+    python -m tools.run_chord_tests              # 深度學習模型 lv-chordia（預設）
+    python -m tools.run_chord_tests --method template # 第二版模板法（對照組）
+    python -m tools.run_chord_tests --only syn8 # 只跑名稱含「syn8」的
 
 repo 只附合成測試組的答案；真實歌曲的答案與音檔不在 repo 內（著作權），
 自己放進 answers/、test_audio/ 才會一起跑，找不到同名音檔的答案會略過。
@@ -23,9 +23,9 @@ import csv
 import glob
 import os
 
-from chord_recognition import recognize_file, write_csv
-from chord_tools import key_name, parse_key
-from evaluate_chords import evaluate
+from genpu.chords.chord_recognition import recognize_file, write_csv
+from genpu.chords.chord_tools import key_name, parse_key
+from tools.evaluate_chords import evaluate
 
 AUDIO_TYPES = (".wav", ".mp3", ".m4a", ".flac")
 
@@ -64,7 +64,7 @@ def main():
     keys = read_keys()
     tests = find_tests(args.only)
     if not tests:
-        print("沒有可以跑的測試。先執行 python make_test_set.py，或把音檔放進 test_audio/、答案放進 answers/")
+        print("沒有可以跑的測試。先執行 python -m tools.make_test_set，或把音檔放進 test_audio/、答案放進 answers/")
         return
 
     out_dir = os.path.join("results", args.method)

@@ -6,7 +6,7 @@ make_test_set.py — 產生合成吉他測試組（Karplus-Strong 撥弦，照�
     answers/syn*_bars.txt        參考答案（小節格式，見 evaluate_chords.py 說明）
     answers/keys.csv             每首的正確調性
 
-python make_test_set.py
+python -m tools.make_test_set
 """
 
 import csv

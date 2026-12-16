@@ -25,7 +25,7 @@ import os
 import re
 import statistics
 
-from chord_tools import chord_name, uses_flats
+from genpu.chords.chord_tools import chord_name, uses_flats
 
 # 唯一的調色盤：取自 sheet_tokens.css 的淺色主題（列印友善）
 PALETTE = {
@@ -913,6 +913,6 @@ def build_pdf(data, out_path, font_finder=None, page_size=PAGE_SIZE):
 
 def build_song_pdf(song_id, data_dir, out_path, font_finder=None):
     """從曲庫產生 PDF（先確定已跑過 pipeline.process_song）；不改動 HTML 流程。"""
-    from sheet_builder import sheet_data
+    from genpu.sheet.sheet_builder import sheet_data
     data, _ = sheet_data(song_id, data_dir)
     return build_pdf(data, out_path, font_finder=font_finder)

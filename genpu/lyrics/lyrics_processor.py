@@ -29,7 +29,7 @@ import sys
 import tempfile
 import unicodedata
 
-from whisper_opts import transcribe_kwargs, with_size_fallback
+from genpu.core.whisper_opts import transcribe_kwargs, with_size_fallback
 
 MAX_LINE_CHARS = 18       # 一句超過這麼多字，就在停頓最長的地方切開
 LINE_GAP_SPLIT = 0.6      # 字和字之間停頓超過這麼多秒，也切成新的一句
@@ -370,7 +370,7 @@ def apply_lrc_anchor(song_id, lines, data_dir="data"):
     path = lrc_path(song_id, data_dir)
     if not os.path.exists(path):
         return lines
-    from lrc_anchor import anchor_lines, parse_lrc
+    from genpu.lyrics.lrc_anchor import anchor_lines, parse_lrc
     with open(path, encoding="utf-8") as f:
         entries = parse_lrc(f.read())
     lines, LAST_ANCHOR_NOTE = anchor_lines(lines, entries, convert=to_traditional)

@@ -1,4 +1,4 @@
-from lyrics_fetcher import score
+from genpu.lyrics.lyrics_fetcher import score
 
 
 def item(name, duration, lyrics="一行歌詞"):
@@ -18,7 +18,7 @@ def test_沒有音檔長度時不做長度檢查():
 
 
 def test_這次沒找到歌詞時刪掉上次留下的錨點檔(tmp_path, monkeypatch):
-    import pipeline
+    from genpu.core import pipeline
     lrc = tmp_path / "S002.lrc"
     lrc.write_text("[00:01.00]舊的", encoding="utf-8")
     monkeypatch.setattr(pipeline, "get_song", lambda *_: {"title": "S006", "artist": ""})

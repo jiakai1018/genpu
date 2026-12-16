@@ -14,32 +14,40 @@ import make_colab_bundle  # noqa: E402
 
 
 def local_imports(path):
-    names = set()
+    """回傳這個檔案匯入的專案內模組（相對 repo 根目錄的 .py 路徑）。"""
+    found = set()
     for node in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
-        if isinstance(node, ast.Import):
-            names.update(a.name.split(".")[0] for a in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            names.add(node.module.split(".")[0])
-    return {n for n in names if os.path.exists(os.path.join(ROOT, n + ".py"))}
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 and node.module.split(".")[0] == "genpu":
+            base = node.module.replace(".", "/")
+            if os.path.exists(os.path.join(ROOT, base + ".py")):
+                found.add(base + ".py")
+            for alias in node.names:
+                if os.path.exists(os.path.join(ROOT, base, alias.name + ".py")):
+                    found.add(f"{base}/{alias.name}.py")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                rel = alias.name.replace(".", "/") + ".py"
+                if alias.name.split(".")[0] == "genpu" and os.path.exists(os.path.join(ROOT, rel)):
+                    found.add(rel)
+    return found
 
 
 def test_bundle_covers_import_closure():
-    seen, todo = set(), ["pipeline"]
+    seen, todo = set(), ["genpu/core/pipeline.py", "genpu/app/colab_app.py"]
     while todo:
         name = todo.pop()
         if name in seen:
             continue
         seen.add(name)
-        todo += local_imports(os.path.join(ROOT, name + ".py"))
-    missing = {n + ".py" for n in seen} - set(make_colab_bundle.FILES)
+        todo += local_imports(os.path.join(ROOT, name))
+    missing = seen - set(make_colab_bundle.FILES)
     assert not missing
 
 
 def test_bundle_excludes_unwanted():
     for name in make_colab_bundle.FILES:
         top = name.split("/")[0]
-        assert top not in {"tests", "site", "app.py", "answers", "results", "test_audio",
-                           "evaluate_chords.py", "run_chord_tests.py", "fit_reference.py", "make_test_set.py"}
+        assert top not in {"tests", "site", "app.py", "answers", "results", "test_audio", "tools"}
 
 
 def test_bundle_imports_in_isolation(tmp_path):
@@ -49,9 +57,9 @@ def test_bundle_imports_in_isolation(tmp_path):
         assert sorted(bundle.namelist()) == sorted(make_colab_bundle.FILES)
         bundle.extractall(target)
     code = ("import sys; sys.path.insert(0, sys.argv[1]);"
-            "import pipeline, sheet_builder, sheet_pdf, os;"
-            "assert os.path.dirname(os.path.abspath(pipeline.__file__)) == sys.argv[1];"
-            "assert os.path.exists(sheet_builder.SOUNDTOUCH) and os.path.exists(sheet_builder.TEMPLATE)")
+            "from genpu.core import pipeline; from genpu.sheet import sheet_builder, sheet_pdf; from genpu.app import colab_app; import os;"
+            "assert os.path.abspath(pipeline.__file__).startswith(sys.argv[1]);"
+            "assert os.path.exists(sheet_builder.SOUNDTOUCH) and os.path.exists(sheet_builder.TEMPLATE) and os.path.exists(sheet_builder.TOKENS)")
     done = subprocess.run([sys.executable, "-I", "-c", code, str(target)], cwd=str(tmp_path),
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
@@ -109,7 +117,7 @@ def test_notebook_reuses_uploaded_zip():
 
 
 def test_bundle_含曲庫網頁模組():
-    assert "colab_app.py" in make_colab_bundle.FILES
+    assert "genpu/app/colab_app.py" in make_colab_bundle.FILES
 
 
 def test_notebook_網頁啟動格在上傳與辨識之前():

@@ -13,7 +13,7 @@ import re
 
 import requests
 
-from lyrics_processor import clean_user_lyrics, to_traditional
+from genpu.lyrics.lyrics_processor import clean_user_lyrics, to_traditional
 
 API = "https://lrclib.net/api/search"
 USER_AGENT = "ntu-chord-sheet-course-project/1.0 (student project)"

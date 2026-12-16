@@ -4,8 +4,7 @@ import os
 
 import pytest
 
-import sheet_pdf
-
+from genpu.sheet import sheet_pdf
 pytest.importorskip("reportlab")
 
 C = [0, "maj", 0]

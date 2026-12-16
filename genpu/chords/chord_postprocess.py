@@ -16,7 +16,7 @@ chord_postprocess.py — 和弦辨識的後處理：對齊拍點、找小節、�
 
 import numpy as np
 
-from chord_tools import QUALITY_INTERVALS, TRIAD_OF
+from genpu.chords.chord_tools import QUALITY_INTERVALS, TRIAD_OF
 
 SR = 22050
 HOP = 512

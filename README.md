@@ -27,7 +27,7 @@
 
 **輸出**
 - **HTML 譜面頁（電腦用、可播放）**：單一 HTML 檔，音檔以 base64 內嵌。和弦標在歌詞的字上方、附和弦按法圖；播放時正在唱的那句亮起並自動捲動，點任一句從那裡開始播；轉調（音檔也跟著變調）、Capo（含「建議 Capo」）、調速、簡易和弦、級數與和聲上色、深色模式。
-- **PDF 譜（手機用、只能看）**：`sheet_pdf.py` 以 reportlab 產生，歌詞、和弦、小節線、段落標題、調性與 BPM；不含音檔。
+- **PDF 譜（手機用、只能看）**：`genpu/sheet/sheet_pdf.py` 以 reportlab 產生，歌詞、和弦、小節線、段落標題、調性與 BPM；不含音檔。
 - 純文字預覽（印在筆記本）與 `final/<編號>.csv`（song_id, line_no, start, end, lyric, chords, chord_starts, key）。
 
 **不做的事**：不提供 YouTube 或任何網路音樂的下載／轉檔功能，也不做「輸入歌名自動下載音樂」。只處理使用者自己上傳、有權使用的音檔。
@@ -35,42 +35,38 @@
 ## 系統架構
 
 ```
-上傳音檔 ─► library.py             歌曲庫（songs.csv）
-         ─► pipeline.py            串起整個流程（process_song）
-              ├ lyrics_processor.py   Demucs 分軌 → 歌詞取得／辨識 → 逐字時間
-              │   ├ lyrics_fetcher.py LRCLIB 歌詞與同步時間
-              │   ├ lrc_anchor.py     同步歌詞錨點校正
-              │   └ whisper_opts.py   Whisper 參數（medium 記憶體不足時退回 small）
-              ├ chord_recognition.py  和弦與調性
-              │   └ chord_postprocess.py 拍點、小節偵測
-              └ sheet_builder.py      歌詞與和弦對齊、小節、段落 → HTML 譜面頁（sheet_template.html）
-         ─► sheet_pdf.py           PDF 譜（reportlab）
+上傳音檔 ─► genpu/core/library.py          歌曲庫（songs.csv）
+         ─► genpu/core/pipeline.py         串起整個流程（process_song）
+              ├ genpu/lyrics/lyrics_processor.py   Demucs 分軌 → 歌詞取得／辨識 → 逐字時間
+              │   ├ lyrics_fetcher.py       LRCLIB 歌詞與同步時間
+              │   ├ lrc_anchor.py           同步歌詞錨點校正
+              │   └ genpu/core/whisper_opts.py  Whisper 參數（medium 記憶體不足時退回 small）
+              ├ genpu/chords/chord_recognition.py  和弦與調性
+              │   └ chord_postprocess.py    拍點、小節偵測
+              └ genpu/sheet/sheet_builder.py       歌詞與和弦對齊、小節、段落 → HTML 譜面頁（sheet_template.html）
+         ─► genpu/sheet/sheet_pdf.py       PDF 譜（reportlab）
+曲庫網頁（Gradio）：genpu/app/colab_app.py
 ```
 
-| 檔案 | 用途 |
+程式依功能分資料夾（`genpu` 套件，匯入寫法如 `from genpu.core import pipeline`）：
+
+| 路徑 | 用途 |
 | --- | --- |
 | `colab/genpu_colab.ipynb` | Colab 筆記本（主要執行方式），說明見 `colab/README.md` |
-| `pipeline.py` | 處理流程：分離人聲 → 歌詞 → 和弦 → 排版；命令列 `python pipeline.py --song S001` |
-| `library.py` | 歌曲清單與檔案管理 |
-| `lyrics_processor.py` | 分軌、歌詞辨識與對齊、簡轉繁 |
-| `lyrics_fetcher.py` | 從 LRCLIB 取得歌詞（使用公開 API） |
-| `lrc_anchor.py` | 用同步歌詞時間修正對錯的句子 |
-| `whisper_opts.py` | Whisper 模型與精度設定 |
-| `chord_recognition.py` | 和弦與調性辨識（`deep` 深度學習／`template` 模板法） |
-| `chord_tools.py` | 和弦名稱解析、用和弦判斷調性、升降記號 |
-| `chord_postprocess.py` | 拍點與小節偵測、重複段落投票（實驗功能） |
-| `sheet_builder.py` | 合併歌詞與和弦、小節線、段落，產生 HTML 譜面頁 |
-| `sheet_pdf.py` | 產生 PDF 譜 |
-| `sheet_template.html`、`sheet_tokens.css` | HTML 譜面頁的版型與色彩（由 `sheet_builder.py` 填入資料） |
+| `genpu/core/` | `pipeline.py` 處理流程（分離人聲 → 歌詞 → 和弦 → 排版）；`library.py` 歌曲清單與檔案管理；`whisper_opts.py` Whisper 模型與精度設定 |
+| `genpu/lyrics/` | `lyrics_processor.py` 分軌、歌詞辨識與對齊、簡轉繁；`lyrics_fetcher.py` 從 LRCLIB 取得歌詞（公開 API）；`lrc_anchor.py` 用同步歌詞時間修正對錯的句子 |
+| `genpu/chords/` | `chord_recognition.py` 和弦與調性辨識（`deep` 深度學習／`template` 模板法）；`chord_tools.py` 和弦名稱解析、用和弦判斷調性、升降記號；`chord_postprocess.py` 拍點與小節偵測、重複段落投票（實驗功能） |
+| `genpu/sheet/` | `sheet_builder.py` 合併歌詞與和弦、小節線、段落，產生 HTML 譜面頁；`sheet_pdf.py` 產生 PDF 譜；`sheet_template.html`、`sheet_tokens.css` 是 HTML 譜面頁的版型與色彩 |
+| `genpu/app/` | `colab_app.py` 曲庫網頁（Gradio）與 ngrok 固定網址 |
 | `vendor/soundtouch.js` | SoundTouchJS（第三方），瀏覽器端變調不變速 |
-| `evaluate_chords.py`、`run_chord_tests.py`、`fit_reference.py`、`make_test_set.py` | 和弦辨識的評估與測試工具（見下方「測試方法」） |
+| `tools/` | 和弦辨識的評估與測試工具：`evaluate_chords.py`、`run_chord_tests.py`、`fit_reference.py`、`make_test_set.py`（見下方「測試方法」；用 `python -m tools.<名稱>` 執行） |
 | `answers/`、`results/` | 合成測試組的參考答案與上次的辨識結果 |
 | `scripts/make_colab_bundle.py` | 產生 Colab 用的 `genpu_bundle.zip` |
 | `tests/` | pytest 測試 |
 
 ### 關於非 Python 的檔案
 
-系統的處理流程全部以 Python 實作。HTML 譜面頁的互動（播放同步、轉調顯示、按法圖）由 `sheet_template.html` 內的 JavaScript 負責，屬於呈現層，由 Python（`sheet_builder.py`）填入資料後產生；`vendor/soundtouch.js` 是第三方函式庫。PDF 譜則完全由 Python 產生，不需要瀏覽器。
+系統的處理流程全部以 Python 實作。HTML 譜面頁的互動（播放同步、轉調顯示、按法圖）由 `genpu/sheet/sheet_template.html` 內的 JavaScript 負責，屬於呈現層，由 Python（`genpu/sheet/sheet_builder.py`）填入資料後產生；`vendor/soundtouch.js` 是第三方函式庫。PDF 譜則完全由 Python 產生，不需要瀏覽器。
 
 ## 怎麼執行（Google Colab）
 
@@ -84,7 +80,7 @@
 **本機執行（選用）**
 ```bash
 pip install lv-chordia demucs stable-ts openai-whisper opencc-python-reimplemented librosa soundfile numpy scipy requests reportlab
-python pipeline.py --song S001 [--lyrics lyrics.txt]     # 先用 library.add_song 把音檔加入曲庫
+python -m genpu.core.pipeline --song S001 [--lyrics lyrics.txt]     # 先用 library.add_song 把音檔加入曲庫
 ```
 另需 `ffmpeg`。沒有 GPU 也能執行，但分軌與歌詞對齊會慢很多。資料資料夾預設 `data/`，可用環境變數 `SONG_DATA_DIR` 改。
 
@@ -99,9 +95,9 @@ python3 -m pytest
 
 **和弦辨識（合成測試組，TC6）**
 ```bash
-python make_test_set.py                         # 產生 9 首合成吉他音檔到 test_audio/（不進 repo）與答案到 answers/
-python run_chord_tests.py                       # 深度學習模型 lv-chordia（預設）
-python run_chord_tests.py --method template     # 模板法（對照組）
+python -m tools.make_test_set                  # 產生 9 首合成吉他音檔到 test_audio/（不進 repo）與答案到 answers/
+python -m tools.run_chord_tests                # 深度學習模型 lv-chordia（預設）
+python -m tools.run_chord_tests --method template # 模板法（對照組）
 ```
 合成測試組以 Karplus-Strong 撥弦、照真實吉他按法刷弦，涵蓋大調、小調、七和弦、轉位、降記號調、4 接 4m、根音下行等情況，沒有著作權問題。結果存到 `results/<方法>/` 與 `results/<方法>_summary.csv`。
 
@@ -114,14 +110,14 @@ python run_chord_tests.py --method template     # 模板法（對照組）
 
 在 macOS（Python 3.14、librosa 1.0.1）重跑模板法得到 83.6%（調性 8/8），與紀錄的 80.2% 不同；原紀錄環境要求 librosa 1.1 以上，推測差異來自套件版本，未確認。深度學習模型在該環境沒有安裝 lv-chordia，未重跑。
 
-**真實歌曲**：期末報告中真實華語流行歌的測試（以 Kanpu 吉他譜為參考答案）數據見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `evaluate_chords.py` 說明），`run_chord_tests.py` 找不到同名音檔的答案會自動略過。
+**真實歌曲**：期末報告中真實華語流行歌的測試（以 Kanpu 吉他譜為參考答案）數據見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `tools/evaluate_chords.py` 說明），`tools/run_chord_tests.py` 找不到同名音檔的答案會自動略過。
 
 ## 版權與使用規範
 
 - **不提供 YouTube 下載**：YouTube 服務條款禁止下載影音（學術用途也一樣）。辨識用的音檔一律由使用者上傳自己合法取得的檔案（例如自己錄製、合法購買）。
 - **輸出的 HTML 內含你的音檔**：只供自己展示與測試，不可分享或公開發布。PDF 不含音檔。
 - **歌詞與音樂著作權屬原作者**。歌詞來自 LRCLIB 社群資料庫。
-- repo 不附任何有著作權的音檔或譜；範例資料請用 `make_test_set.py` 產生的合成音檔，或自己有權使用的錄音（見 `colab/sample_data/README.md`）。
+- repo 不附任何有著作權的音檔或譜；範例資料請用 `tools/make_test_set.py` 產生的合成音檔，或自己有權使用的錄音（見 `colab/sample_data/README.md`）。
 - 和弦、歌詞、段落皆為程式自動辨識，可能有錯。
 
 ## 使用的開源軟體

@@ -3,9 +3,7 @@ import types
 
 import pytest
 
-import whisper_opts
-
-
+from genpu.core import whisper_opts
 class FakeOOM(Exception):
     pass
 
@@ -65,7 +63,7 @@ def test_works_without_torch(monkeypatch):
 
 
 def test_oom_evicts_cached_model_and_retries_small(fake_torch, monkeypatch):
-    import lyrics_processor
+    from genpu.lyrics import lyrics_processor
     monkeypatch.setattr(lyrics_processor, "_MODELS", {"medium": ("stable", object())})
     loaded = []
 
@@ -107,14 +105,14 @@ class RealLikeAlign:
 
 
 def test_align_named_original_split_without_fp16():
-    import lyrics_processor as lp
+    from genpu.lyrics import lyrics_processor as lp
     m = RealLikeAlign()
     assert lp.align_with_fallbacks(m, "v", "t", FP32) == "result"
     assert m.calls == [{"language": "zh", "original_split": True}]
 
 
 def test_align_accepting_both_gets_both():
-    import lyrics_processor as lp
+    from genpu.lyrics import lyrics_processor as lp
     seen = {}
 
     class Both:
@@ -127,7 +125,7 @@ def test_align_accepting_both_gets_both():
 
 
 def test_align_accepting_neither():
-    import lyrics_processor as lp
+    from genpu.lyrics import lyrics_processor as lp
     seen = []
 
     class Neither:
@@ -140,8 +138,7 @@ def test_align_accepting_neither():
 
 
 def test_align_message_fallback_drops_only_named_option(capsys):
-    import lyrics_processor as lp
-
+    from genpu.lyrics import lyrics_processor as lp
     class Kw:
         def __init__(self):
             self.calls = []
@@ -158,8 +155,7 @@ def test_align_message_fallback_drops_only_named_option(capsys):
 
 
 def test_align_unrelated_type_error_is_not_swallowed(capsys):
-    import lyrics_processor as lp
-
+    from genpu.lyrics import lyrics_processor as lp
     class Broken:
         def align(self, audio, text, language=None, original_split=False):
             raise TypeError("unsupported operand type(s) for +: 'int' and 'NoneType'")

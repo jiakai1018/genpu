@@ -6,10 +6,10 @@ gradio 只在 build_app、launch 裡才匯入。
 import html
 import os
 
-from library import add_song, list_songs
-from lyrics_fetcher import normalise
-from pipeline import process_song
-from sheet_builder import build_sheet
+from genpu.core.library import add_song, list_songs
+from genpu.lyrics.lyrics_fetcher import normalise
+from genpu.core.pipeline import process_song
+from genpu.sheet.sheet_builder import build_sheet
 
 AUDIO_PREFIX = 'src="/gradio_api/file='
 
@@ -164,8 +164,7 @@ def build_app(data_dir, base_url_getter=lambda: ""):
 
 def launch(data_dir, link_mode="none", auth=None, ngrok_domain=""):
     """啟動曲庫網頁並回傳網址。link_mode：none（只在 Colab 內）、gradio（臨時連結）、ngrok（固定網址）。"""
-    import pipeline
-
+    from genpu.core import pipeline
     if link_mode not in LINK_MODES:
         raise ValueError(f"LINK_MODE 只能是 {'、'.join(LINK_MODES)}，收到 {link_mode!r}")
     token = read_ngrok_token() if link_mode == "ngrok" else None
