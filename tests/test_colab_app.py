@@ -237,3 +237,26 @@ def test_start_ngrok設定檔已有權杖時也能啟動(monkeypatch):
     )
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
     assert colab_app.start_ngrok(7860, "", "TOKEN") == "https://x"
+
+
+def test_start_ngrok第一次呼叫pyngrok前權杖就已設好(monkeypatch):
+    import sys
+    import types
+
+    default_conf = types.SimpleNamespace(auth_token=None)
+    seen = []
+    fake = types.ModuleType("pyngrok")
+    fake.conf = types.SimpleNamespace(get_default=lambda: default_conf)
+
+    def get_tunnels():
+        seen.append(default_conf.auth_token)
+        return []
+
+    fake.ngrok = types.SimpleNamespace(
+        get_tunnels=get_tunnels,
+        disconnect=lambda url: None,
+        connect=lambda port, **kwargs: seen.append(default_conf.auth_token) or types.SimpleNamespace(public_url="https://x"),
+    )
+    monkeypatch.setitem(sys.modules, "pyngrok", fake)
+    colab_app.start_ngrok(7860, "", "TOKEN")
+    assert seen and all(token == "TOKEN" for token in seen)
