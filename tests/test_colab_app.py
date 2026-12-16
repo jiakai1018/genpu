@@ -133,8 +133,7 @@ def test_start_ngrok_先關舊通道再開新的(monkeypatch):
     fake = types.ModuleType("pyngrok")
     fake_ngrok = types.SimpleNamespace(
         set_auth_token=lambda token: events.append(("token", token)),
-        get_tunnels=lambda: [types.SimpleNamespace(public_url="https://old")],
-        disconnect=lambda url: events.append(("disconnect", url)),
+        kill=lambda: events.append(("kill",)),
         connect=lambda port, **kwargs: events.append(("connect", port, kwargs)) or types.SimpleNamespace(public_url="https://new.example"),
     )
     fake.conf = types.SimpleNamespace(get_default=lambda: types.SimpleNamespace(auth_token=None))
@@ -143,7 +142,7 @@ def test_start_ngrok_先關舊通道再開新的(monkeypatch):
     url = colab_app.start_ngrok(7860, "me.ngrok-free.app", "TOKEN")
     assert url == "https://new.example"
     names = [e[0] for e in events]
-    assert names.index("disconnect") < names.index("connect")
+    assert names.index("kill") < names.index("connect")
     assert ("connect", 7860, {"domain": "me.ngrok-free.app"}) in events
 
 
@@ -210,8 +209,7 @@ def test_start_ngrok把權杖設進pyngrok預設設定後才開通道(monkeypatc
     fake.conf = types.SimpleNamespace(get_default=lambda: default_conf)
     fake.ngrok = types.SimpleNamespace(
         set_auth_token=lambda token: None,
-        get_tunnels=lambda: [],
-        disconnect=lambda url: None,
+        kill=lambda: None,
         connect=lambda port, **kwargs: seen.update(token=default_conf.auth_token) or types.SimpleNamespace(public_url="https://x"),
     )
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
@@ -231,8 +229,7 @@ def test_start_ngrok設定檔已有權杖時也能啟動(monkeypatch):
     fake.conf = types.SimpleNamespace(get_default=lambda: default_conf)
     fake.ngrok = types.SimpleNamespace(
         set_auth_token=already_set,
-        get_tunnels=lambda: [],
-        disconnect=lambda url: None,
+        kill=lambda: None,
         connect=lambda port, **kwargs: types.SimpleNamespace(public_url="https://x"),
     )
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
@@ -248,17 +245,30 @@ def test_start_ngrok第一次呼叫pyngrok前權杖已寫進設定檔(monkeypatc
     fake = types.ModuleType("pyngrok")
     fake.conf = types.SimpleNamespace(get_default=lambda: default_conf)
 
-    def get_tunnels():
-        events.append(("get_tunnels", default_conf.auth_token))
-        return []
+    def kill():
+        events.append(("kill", default_conf.auth_token))
 
     fake.ngrok = types.SimpleNamespace(
         set_auth_token=lambda token: events.append(("set_auth_token", token)),
-        get_tunnels=get_tunnels,
-        disconnect=lambda url: None,
+        kill=kill,
         connect=lambda port, **kwargs: events.append(("connect", default_conf.auth_token)) or types.SimpleNamespace(public_url="https://x"),
     )
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
     colab_app.start_ngrok(7860, "", "TOKEN")
     assert events[0] == ("set_auth_token", "TOKEN")
     assert all(token == "TOKEN" for name, token in events if name != "set_auth_token")
+
+
+def test_stop_ngrok不會為了關通道去啟動ngrok程序(monkeypatch):
+    import sys
+    import types
+
+    def never(*args, **kwargs):
+        raise AssertionError("關通道不該啟動 ngrok 程序（get_tunnels／connect 會在權杖還沒設好時啟動它）")
+
+    calls = []
+    fake = types.ModuleType("pyngrok")
+    fake.ngrok = types.SimpleNamespace(get_tunnels=never, connect=never, kill=lambda: calls.append("kill"))
+    monkeypatch.setitem(sys.modules, "pyngrok", fake)
+    colab_app.stop_ngrok()
+    assert calls == ["kill"]

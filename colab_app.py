@@ -83,13 +83,13 @@ def read_ngrok_token(secret_getter=None, env=None):
 
 
 def stop_ngrok():
-    """關掉所有 ngrok 通道；沒裝 pyngrok 或沒有通道就略過。"""
+    """關掉 ngrok 程序與它的所有通道；沒裝 pyngrok 或程序沒在跑就略過。
+    不用 get_tunnels／connect：它們會在權杖還沒設好時就啟動程序，導致 ERR_NGROK_4018。"""
     try:
         from pyngrok import ngrok
     except ImportError:
         return
-    for tunnel in ngrok.get_tunnels():
-        ngrok.disconnect(tunnel.public_url)
+    ngrok.kill()
 
 
 def start_ngrok(port, domain="", token=None):
