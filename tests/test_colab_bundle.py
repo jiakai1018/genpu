@@ -110,3 +110,13 @@ def test_notebook_reuses_uploaded_zip():
 
 def test_bundle_含曲庫網頁模組():
     assert "colab_app.py" in make_colab_bundle.FILES
+
+
+def test_notebook_網頁啟動格在上傳與辨識之前():
+    with open(NOTEBOOK, encoding="utf-8") as f:
+        nb = json.load(f)
+    codes = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    launch = next(i for i, s in enumerate(codes) if "colab_app.launch" in s)
+    upload = next(i for i, s in enumerate(codes) if "add_song" in s)
+    process = next(i for i, s in enumerate(codes) if "process_song" in s)
+    assert launch < upload < process
