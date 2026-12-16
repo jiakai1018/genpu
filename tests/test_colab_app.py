@@ -217,3 +217,23 @@ def test_start_ngrok把權杖設進pyngrok預設設定後才開通道(monkeypatc
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
     colab_app.start_ngrok(7860, "", "TOKEN")
     assert seen["token"] == "TOKEN"
+
+
+def test_start_ngrok設定檔已有權杖時也能啟動(monkeypatch):
+    import sys
+    import types
+
+    def already_set(token):
+        raise RuntimeError("Authtoken already set in configuration file")
+
+    default_conf = types.SimpleNamespace(auth_token=None)
+    fake = types.ModuleType("pyngrok")
+    fake.conf = types.SimpleNamespace(get_default=lambda: default_conf)
+    fake.ngrok = types.SimpleNamespace(
+        set_auth_token=already_set,
+        get_tunnels=lambda: [],
+        disconnect=lambda url: None,
+        connect=lambda port, **kwargs: types.SimpleNamespace(public_url="https://x"),
+    )
+    monkeypatch.setitem(sys.modules, "pyngrok", fake)
+    assert colab_app.start_ngrok(7860, "", "TOKEN") == "https://x"
