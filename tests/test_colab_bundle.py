@@ -106,3 +106,7 @@ def test_notebook_reuses_uploaded_zip():
     setup = next("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and 'MODE = "zip"' in "".join(c["source"]))
     assert 'zip_name = "/content/genpu_bundle.zip"' in setup
     assert setup.index("os.path.exists(zip_name)") < setup.index("files.upload()")
+
+
+def test_bundle_含曲庫網頁模組():
+    assert "colab_app.py" in make_colab_bundle.FILES

@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON_MODULES = [
     "pipeline.py", "library.py", "lyrics_processor.py", "lyrics_fetcher.py", "lrc_anchor.py",
     "chord_recognition.py", "chord_tools.py", "chord_postprocess.py",
-    "sheet_builder.py", "sheet_pdf.py", "whisper_opts.py",
+    "sheet_builder.py", "sheet_pdf.py", "whisper_opts.py", "colab_app.py",
 ]
 ASSETS = [
     "sheet_template.html",

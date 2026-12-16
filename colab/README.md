@@ -54,10 +54,13 @@ Demucs 分離人聲 → LRCLIB 找歌詞（或使用你貼上的歌詞）→ sta
 ## 用手機看譜
 - **建議先用 PDF**：開手機的 Google 雲端硬碟 App（或檔案 App），打開 `genpu_colab/output/<編號>.pdf`。頁面約 105×187 mm、歌詞 15 pt，不用縮放；不含音檔，可放心傳給自己的手機。手機實際開啟的外觀：未驗證。
 - **HTML 是電腦用**：需要播放、跟著捲動、變調時，在電腦瀏覽器開 `.html`。使用者回報它在手機上打不開，所以手機不建議用。HTML 內含你的音檔，請勿分享。
-- **（選用）Gradio 臨時連結**：筆記本最後的選用格用 Gradio（Python）`share=True` 開一個臨時 HTTPS 網址，手機瀏覽器可開。連結約 72 小時失效；**任何拿到連結的人都能看到譜與你的音檔，請勿分享。** 這一格才需要 `pip install gradio`，核心流程不需要。手機上能否順利開啟與播放、Gradio 對 `.html` 檔案路由的行為：未驗證。
+- **（選用）曲庫網頁**：筆記本最後的選用格用 Gradio（Python）開一個網頁，可瀏覽整個曲庫、點一首開譜面頁播放，也能在網頁上新增歌曲（同一時間只處理一首）。`LINK_MODE` 可選 `none`（只在 Colab 內，預設）、`gradio`（臨時連結，有效時間以輸出為準）、`ngrok`（固定網址：自己到 ngrok 領免費網域填 `NGROK_DOMAIN`，權杖放在 Colab 左側「密鑰」的 `NGROK_TOKEN`，不要寫進儲存格）。`APP_USER`／`APP_PASSWORD` 都填才啟用登入。**沒設密碼時，任何拿到網址的人都能瀏覽曲庫、播放音檔、上傳歌曲占用 GPU，請勿公開。** 網站只在 Colab 工作階段開著時連得上。這一格才需要 `pip install gradio`（ngrok 模式另需 `pyngrok`），核心流程不需要。手機上能否順利開啟與播放、ngrok 與 Gradio 的實際行為：未驗證（見實測紀錄）。
 
 ### PDF 的字型
 reportlab 只能使用 TrueType 輪廓的字型，**不能用 Noto Sans CJK（`fonts-noto-cjk`，是 CFF）**。筆記本步驟 1 因此用 apt 安裝 `fonts-wqy-microhei`（文泉驛微米黑，黑體，和網頁譜面一樣是無襯線字）、`fonts-liberation`（英文字母、數字與和弦名稱用的 Liberation Sans）、`fonts-arphic-uming`（明體，只當備案）。`sheet_pdf.py` 中文先找文泉驛微米黑，再找 macOS／Windows 的黑體，明體排在後面，最後退到 reportlab 內建的 CID 字型 `MSung-Light`（不把字型嵌入 PDF，由閱讀器自備；手機閱讀器可能缺字，未驗證）；英文與和弦另找 Liberation Sans／Arial／DejaVu Sans（matplotlib 內附），中英混排時逐段換字型。找不到字型且不允許退回時會顯示繁體中文錯誤與 apt 指令。本機用 Debian 套件裡同一份 `wqy-microhei.ttc` 與 Liberation Sans 驗證過版面；Colab 上的實際路徑與字形：未驗證（先前 Colab 實測已確認 `fonts-arphic-uming` 裝在預期路徑）。
+
+## 開發語言說明
+核心辨識（歌詞對齊、和弦、小節、排版）、PDF 與曲庫網頁（Gradio）都是 Python。成品譜面頁 `sheet_template.html` 內含手寫的播放介面 HTML／JavaScript（約 800 行）與第三方 `vendor/soundtouch.js`（LGPL，變調用）；頁面內容由 Python 產生後填進這個模板。
 
 ## 打包
 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，內容只有辨識流程需要的 10 個 Python 模組（外加 PDF 輸出用的 `sheet_pdf.py`，共 11 個），以及 `sheet_template.html`（譜面頁範本）、`sheet_tokens.css`（色彩樣式）、`vendor/soundtouch.js`（瀏覽器端變調用的 JavaScript，LGPL-2.1 授權，會被內嵌進輸出的 HTML 頁面）與其授權全文 `vendor/SOUNDTOUCH_LICENSE.txt`。這四個是非 Python 資產。測試工具（`run_chord_tests.py` 等）不在程式包內。
