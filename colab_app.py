@@ -99,3 +99,84 @@ def start_ngrok(port, domain="", token=None):
     ngrok.set_auth_token(token or read_ngrok_token())
     options = {"domain": domain} if domain else {}
     return ngrok.connect(port, **options).public_url
+
+
+LINK_MODES = ("none", "gradio", "ngrok")
+RISK_NOTE = "注意：拿到這個網址的人可以瀏覽整個曲庫、播放每首歌的音檔，也能上傳歌曲占用你的 GPU；沒設密碼就是任何人。"
+_running = {"demo": None}
+
+
+def build_app(data_dir, base_url_getter=lambda: ""):
+    """建立 Gradio 介面：曲庫分頁（搜尋、點一首看譜面頁）與新增歌曲分頁。"""
+    import gradio as gr
+
+    headers = ["編號", "歌名", "歌手", "狀態"]
+
+    def refresh(query):
+        return library_rows(data_dir, query)
+
+    def show(query, evt: gr.SelectData):
+        rows = library_rows(data_dir, query)
+        if evt.index[0] >= len(rows):
+            return "<p>請重新整理曲庫後再選一次。</p>"
+        return sheet_frame(rows[evt.index[0]][0], data_dir, base_url_getter())
+
+    def submit(path, title, artist, lyrics, model_size, method, rights, progress=gr.Progress()):
+        try:
+            _, message = add_and_process(path, title, artist, lyrics, model_size, method, rights, data_dir, progress)
+        except ValueError as error:
+            return str(error), gr.update()
+        return message, library_rows(data_dir)
+
+    with gr.Blocks(title="跟譜") as demo:
+        with gr.Tabs():
+            with gr.Tab("曲庫"):
+                query = gr.Textbox(label="搜尋歌名或歌手", placeholder="輸入關鍵字，簡體也可以")
+                table = gr.Dataframe(value=library_rows(data_dir), headers=headers, interactive=False,
+                                     label="點一列開啟譜面頁")
+                reload_button = gr.Button("重新整理")
+                viewer = gr.HTML()
+            with gr.Tab("新增歌曲"):
+                audio = gr.File(label="音檔（mp3／wav／m4a／flac／ogg／aac，50 MB 以下）", type="filepath")
+                title = gr.Textbox(label="歌名（留空用檔名）")
+                artist = gr.Textbox(label="歌手（選填，填對較容易找到歌詞）")
+                lyrics = gr.Textbox(label="歌詞（選填，一行一句）", lines=6)
+                model = gr.Radio(["small", "medium"], value="small", label="歌詞辨識模型")
+                method = gr.Radio([("深度學習（lv-chordia）", "deep"), ("模板比對（較快、較不準）", "template")],
+                                  value="deep", label="和弦方法")
+                rights = gr.Checkbox(label="我有權使用這個音檔，僅供個人練習")
+                send = gr.Button("送出並辨識", variant="primary")
+                result = gr.Textbox(label="結果", interactive=False)
+        query.change(refresh, query, table)
+        reload_button.click(refresh, query, table)
+        table.select(show, query, viewer)
+        send.click(submit, [audio, title, artist, lyrics, model, method, rights], [result, table])
+    demo.queue(default_concurrency_limit=1)
+    return demo
+
+
+def launch(data_dir, link_mode="none", auth=None, ngrok_domain=""):
+    """啟動曲庫網頁並回傳網址。link_mode：none（只在 Colab 內）、gradio（臨時連結）、ngrok（固定網址）。"""
+    import pipeline
+
+    if link_mode not in LINK_MODES:
+        raise ValueError(f"LINK_MODE 只能是 {'、'.join(LINK_MODES)}，收到 {link_mode!r}")
+    token = read_ngrok_token() if link_mode == "ngrok" else None
+    if os.path.abspath(pipeline.DATA_DIR) != os.path.abspath(data_dir):
+        raise RuntimeError("辨識流程讀到的資料夾與 data_dir 不同：SONG_DATA_DIR 必須在匯入 pipeline 之前設好，請重新啟動執行階段後從步驟 2 開始")
+    stop_ngrok()
+    if _running["demo"] is not None:
+        _running["demo"].close()
+    base = {"url": ""}
+    demo = build_app(data_dir, lambda: base["url"])
+    _running["demo"] = demo
+    _, local_url, share_url = demo.launch(share=(link_mode == "gradio"), prevent_thread_lock=True,
+                                          allowed_paths=[os.path.abspath(data_dir)], auth=auth)
+    if link_mode == "ngrok":
+        base["url"] = start_ngrok(demo.server_port, ngrok_domain, token)
+    elif link_mode == "gradio":
+        base["url"] = share_url.rstrip("/")
+    url = base["url"] or local_url
+    if link_mode != "none":
+        print(RISK_NOTE)
+    return url

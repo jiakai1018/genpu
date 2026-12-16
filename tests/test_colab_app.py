@@ -144,3 +144,29 @@ def test_start_ngrok_先關舊通道再開新的(monkeypatch):
     names = [e[0] for e in events]
     assert names.index("disconnect") < names.index("connect")
     assert ("connect", 7860, {"domain": "me.ngrok-free.app"}) in events
+
+
+def test_launch_拒絕不認得的模式(tmp_path):
+    with pytest.raises(ValueError, match="LINK_MODE"):
+        colab_app.launch(str(tmp_path), link_mode="nope")
+
+
+def test_launch_ngrok讀不到權杖時在啟動前報錯(tmp_path, monkeypatch):
+    def no_token(*args, **kwargs):
+        raise RuntimeError("找不到 ngrok 權杖")
+
+    def must_not_build(*args, **kwargs):
+        raise AssertionError("不該走到建立介面")
+
+    monkeypatch.setattr(colab_app, "read_ngrok_token", no_token)
+    monkeypatch.setattr(colab_app, "build_app", must_not_build)
+    with pytest.raises(RuntimeError, match="權杖"):
+        colab_app.launch(str(tmp_path), link_mode="ngrok")
+
+
+def test_launch_資料夾與辨識流程不一致時報錯(tmp_path, monkeypatch):
+    import pipeline
+
+    monkeypatch.setattr(pipeline, "DATA_DIR", "/somewhere/else")
+    with pytest.raises(RuntimeError, match="SONG_DATA_DIR"):
+        colab_app.launch(str(tmp_path), link_mode="none")
