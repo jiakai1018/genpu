@@ -21,14 +21,14 @@
 **自動辨識（Python）**
 - 人聲／伴奏分離：Demucs
 - 和弦與調性：lv-chordia 預訓練深度學習模型（備案：自己寫的 Chroma 模板比對法）
-- 歌詞：自動從 LRCLIB 開放歌詞資料庫取得歌詞，再用 stable-ts 對齊到音檔；有同步歌詞（LRC）時當錨點修正對錯的句子；找不到才用 Whisper 聽寫
+- 歌詞：自動從 LRCLIB 開放歌詞資料庫取得歌詞（含 OpenCC 繁轉簡備援與雜訊過濾），再用 stable-ts 對齊到音檔；有同步歌詞（LRC）時以 1D RANSAC 錨點校正修復崩潰句與尾音拖長；找不到才用 Whisper 聽寫
 - 簡轉繁（OpenCC＋台灣用語修正）
 - 拍點、小節線與段落標記（前奏、主歌、導歌、副歌、橋段、間奏）
 
 **輸出**
 - **HTML 譜面頁（電腦用、可播放）**：單一 HTML 檔，音檔以 base64 內嵌。和弦標在歌詞的字上方、附和弦按法圖；播放時正在唱的那句亮起並自動捲動，點任一句從那裡開始播；轉調（音檔也跟著變調）、Capo（含「建議 Capo」）、調速、簡易和弦、級數與和聲上色、深色模式。
 - **PDF 譜（手機用、只能看）**：`genpu/sheet/sheet_pdf.py` 以 reportlab 產生，歌詞、和弦、小節線、段落標題、調性與 BPM；不含音檔。
-- 純文字預覽（印在筆記本）與 `final/<編號>.csv`（song_id, line_no, start, end, lyric, chords, chord_starts, key）。
+- **曲庫網頁（Gradio + ngrok）**：`genpu/app/colab_app.py` 提供手機友善置頂下拉選歌、全螢幕互動譜、一鍵檢視／下載手機 PDF 與新歌上傳（`queue=1` 算力保護）。
 
 **不做的事**：不提供 YouTube 或任何網路音樂的下載／轉檔功能，也不做「輸入歌名自動下載音樂」。只處理使用者自己上傳、有權使用的音檔。
 
@@ -73,7 +73,7 @@
 1. 開啟筆記本：`https://colab.research.google.com/github/jiakai1018/genpu/blob/main/colab/genpu_colab.ipynb`（或自己上傳 `colab/genpu_colab.ipynb`），執行階段選 **T4 GPU**。
 2. 預設 `MODE = "git"`，步驟 1 會自動從 GitHub 下載最新程式，不必上傳任何檔案。
 3. （備案）改 `MODE = "zip"`：在本機執行 `python scripts/make_colab_bundle.py` 產生 `genpu_bundle.zip`，從左側檔案面板上傳到 `/content/`。
-4. 從上到下依序執行：安裝環境 → 掛載雲端硬碟 → 上傳音檔（可填歌名、歌手、歌詞）→ 辨識 → 輸出 HTML 與 PDF。
+4. 從上到下依序執行：步驟 1 安裝環境 → 步驟 2 掛載雲端硬碟 → 步驟 3 開啟 Gradio 曲庫網頁（repo 預設 `LINK_MODE="none"`；提供朋友試用時於 Colab 副本改 `"ngrok"`，權杖置於 Colab 密鑰 `NGROK_TOKEN`）→ 步驟 4～6（選用）上傳音檔、辨識並輸出 HTML／PDF。
 
 結果存在雲端硬碟 `MyDrive/genpu_colab/`。詳細說明、耗時實測與未驗證項目見 [colab/README.md](colab/README.md)。
 
@@ -91,7 +91,7 @@ python -m genpu.core.pipeline --song S001 [--lyrics lyrics.txt]     # 先用 lib
 pip install pytest reportlab librosa soundfile numpy scipy
 python3 -m pytest
 ```
-其中 `tests/test_chord_eval.py` 會用 `results/` 內附的辨識結果重算正確率，確認與 `results/*_summary.csv` 的紀錄一致。
+其中 `tests/test_chord_eval.py` 會用 `results/` 內附的辨識結果重算正確率，確認與 `results/*_summary.csv` 的紀錄一致；目前全套測試共 **117 passed, 1 skipped**（本機未裝 OpenCC 時跳過 1 項）。
 
 **和弦辨識（合成測試組，TC6）**
 ```bash
@@ -110,7 +110,7 @@ python -m tools.run_chord_tests --method template # 模板法（對照組）
 
 在 macOS（Python 3.14、librosa 1.0.1）重跑模板法得到 83.6%（調性 8/8），與紀錄的 80.2% 不同；原紀錄環境要求 librosa 1.1 以上，推測差異來自套件版本，未確認。深度學習模型在該環境沒有安裝 lv-chordia，未重跑。
 
-**真實歌曲**：期末報告中真實華語流行歌的測試（以 Kanpu 吉他譜為參考答案）數據見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `tools/evaluate_chords.py` 說明），`tools/run_chord_tests.py` 找不到同名音檔的答案會自動略過。
+**真實歌曲（TC7）**：擴大實測 15 首範圍內華語流行歌＋1 首範圍外壓力測試〈大火〉（16 首）：深度學習 `lv-chordia` 範圍內平均 **87.5%**（中位數 89.5%、15/15 通過 60% 標準、調性 13/15），遠優於傳統模板法 **56.6%**（6/15 達標）；壓力測試〈大火〉為 42.6%；歌詞對齊 16/16 首 0 崩潰（早期 7 首紀錄詳見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)，完整 16 首數據詳見期末報告）。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `tools/evaluate_chords.py` 說明），`tools/run_chord_tests.py` 找不到同名音檔的答案會自動略過。
 
 ## 版權與使用規範
 
@@ -131,7 +131,7 @@ python -m tools.run_chord_tests --method template # 模板法（對照組）
 | [OpenCC](https://github.com/yichen0831/opencc-python) | 簡轉繁 | Apache 2.0 |
 | [librosa](https://librosa.org) | 音訊分析 | ISC |
 | [reportlab](https://www.reportlab.com/) | PDF 輸出 | BSD |
-| [Gradio](https://gradio.app) | 筆記本選用的手機臨時連結、舊版網站介面 | Apache 2.0 |
+| [Gradio](https://gradio.app) | 純 Python 手機友善曲庫網頁介面 | Apache 2.0 |
 | [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) | 瀏覽器端變調 | LGPL-2.1（全文見 `vendor/SOUNDTOUCH_LICENSE.txt`） |
 
 ## 已知限制
@@ -143,4 +143,4 @@ python -m tools.run_chord_tests --method template # 模板法（對照組）
 
 ## 團隊
 
-陳佳楷（組長）、唐歆嵐、Alex。各成員分工與實際成果詳見期末報告。
+第 M 組：陳佳楷（組長）、唐歆嵐、許裕東（Alex）。各成員模組對應與實際分工詳見期末報告。
