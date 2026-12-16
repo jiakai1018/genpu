@@ -103,7 +103,8 @@ def start_ngrok(port, domain="", token=None):
         if "already set" not in str(error):
             raise
     stop_ngrok()
-    options = {"domain": domain} if domain else {}
+    host = domain.strip().removeprefix("https://").removeprefix("http://").strip("/")
+    options = {"url": f"https://{host}"} if host else {}
     return ngrok.connect(port, **options).public_url
 
 

@@ -143,7 +143,7 @@ def test_start_ngrok_先關舊通道再開新的(monkeypatch):
     assert url == "https://new.example"
     names = [e[0] for e in events]
     assert names.index("kill") < names.index("connect")
-    assert ("connect", 7860, {"domain": "me.ngrok-free.app"}) in events
+    assert ("connect", 7860, {"url": "https://me.ngrok-free.app"}) in events
 
 
 def test_launch_拒絕不認得的模式(tmp_path):
@@ -272,3 +272,20 @@ def test_stop_ngrok不會為了關通道去啟動ngrok程序(monkeypatch):
     monkeypatch.setitem(sys.modules, "pyngrok", fake)
     colab_app.stop_ngrok()
     assert calls == ["kill"]
+
+
+def test_start_ngrok網域帶了https前綴也只用一次(monkeypatch):
+    import sys
+    import types
+
+    seen = {}
+    fake = types.ModuleType("pyngrok")
+    fake.conf = types.SimpleNamespace(get_default=lambda: types.SimpleNamespace(auth_token=None))
+    fake.ngrok = types.SimpleNamespace(
+        set_auth_token=lambda token: None,
+        kill=lambda: None,
+        connect=lambda port, **kwargs: seen.update(kwargs) or types.SimpleNamespace(public_url="https://x"),
+    )
+    monkeypatch.setitem(sys.modules, "pyngrok", fake)
+    colab_app.start_ngrok(7860, "https://me.ngrok-free.app/", "TOKEN")
+    assert seen == {"url": "https://me.ngrok-free.app"}
