@@ -97,6 +97,11 @@ def start_ngrok(port, domain="", token=None):
     from pyngrok import conf, ngrok
     token = token or read_ngrok_token()
     conf.get_default().auth_token = token
+    try:
+        ngrok.set_auth_token(token)
+    except Exception as error:
+        if "already set" not in str(error):
+            raise
     stop_ngrok()
     options = {"domain": domain} if domain else {}
     return ngrok.connect(port, **options).public_url
