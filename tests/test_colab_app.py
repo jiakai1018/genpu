@@ -106,3 +106,41 @@ def test_處理失敗歌仍保留並提示重試(monkeypatch):
     song_id, message = colab_app.add_and_process("/x/a.mp3", "歌", "", "", "small", "deep", True, "/d")
     assert song_id == "S009" and "boom" in message and "可重試" in message
     assert len(added) == 1
+
+
+def test_權杖優先用密鑰():
+    assert colab_app.read_ngrok_token(lambda key: "from-secret", {"NGROK_TOKEN": "from-env"}) == "from-secret"
+
+
+def test_密鑰取不到改用環境變數():
+    def broken(key):
+        raise RuntimeError("沒有密鑰")
+
+    assert colab_app.read_ngrok_token(broken, {"NGROK_TOKEN": "from-env"}) == "from-env"
+
+
+def test_兩邊都沒有時報錯且不含權杖():
+    with pytest.raises(RuntimeError) as info:
+        colab_app.read_ngrok_token(lambda key: None, {"NGROK_TOKEN": "", "OTHER": "secret-value"})
+    assert "密鑰" in str(info.value) and "secret-value" not in str(info.value)
+
+
+def test_start_ngrok_先關舊通道再開新的(monkeypatch):
+    import sys
+    import types
+
+    events = []
+    fake = types.ModuleType("pyngrok")
+    fake_ngrok = types.SimpleNamespace(
+        set_auth_token=lambda token: events.append(("token", token)),
+        get_tunnels=lambda: [types.SimpleNamespace(public_url="https://old")],
+        disconnect=lambda url: events.append(("disconnect", url)),
+        connect=lambda port, **kwargs: events.append(("connect", port, kwargs)) or types.SimpleNamespace(public_url="https://new.example"),
+    )
+    fake.ngrok = fake_ngrok
+    monkeypatch.setitem(sys.modules, "pyngrok", fake)
+    url = colab_app.start_ngrok(7860, "me.ngrok-free.app", "TOKEN")
+    assert url == "https://new.example"
+    names = [e[0] for e in events]
+    assert names.index("disconnect") < names.index("connect")
+    assert ("connect", 7860, {"domain": "me.ngrok-free.app"}) in events

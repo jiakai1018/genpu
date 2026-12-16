@@ -54,3 +54,48 @@ def add_and_process(path, title, artist, lyrics, model_size, method, rights, dat
     except Exception as error:
         return song_id, f"處理失敗：{type(error).__name__}: {error}。歌已加入曲庫，可重試。"
     return song_id, f"{song_id}《{title}》處理完成，已加入曲庫。"
+
+
+TOKEN_HELP = ("找不到 ngrok 權杖。請到 Colab 左側「密鑰」（鑰匙圖示）新增名為 NGROK_TOKEN 的密鑰、"
+              "貼上你自己的 authtoken，並開啟「筆記本存取」；不要把權杖寫進儲存格。")
+
+
+def read_ngrok_token(secret_getter=None, env=None):
+    """先讀 Colab 密鑰 NGROK_TOKEN，再讀環境變數；都沒有就報錯（訊息不含任何權杖值）。"""
+    if secret_getter is None:
+        try:
+            from google.colab import userdata
+            secret_getter = userdata.get
+        except ImportError:
+            secret_getter = None
+    env = os.environ if env is None else env
+    if secret_getter is not None:
+        try:
+            token = secret_getter("NGROK_TOKEN")
+        except Exception:
+            token = None
+        if token:
+            return token
+    token = env.get("NGROK_TOKEN")
+    if token:
+        return token
+    raise RuntimeError(TOKEN_HELP)
+
+
+def stop_ngrok():
+    """關掉所有 ngrok 通道；沒裝 pyngrok 或沒有通道就略過。"""
+    try:
+        from pyngrok import ngrok
+    except ImportError:
+        return
+    for tunnel in ngrok.get_tunnels():
+        ngrok.disconnect(tunnel.public_url)
+
+
+def start_ngrok(port, domain="", token=None):
+    """先關舊通道，再把本機埠接到 ngrok，回傳 https 網址。domain 留空則由 ngrok 配隨機網址。"""
+    stop_ngrok()
+    from pyngrok import ngrok
+    ngrok.set_auth_token(token or read_ngrok_token())
+    options = {"domain": domain} if domain else {}
+    return ngrok.connect(port, **options).public_url
