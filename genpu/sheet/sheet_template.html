@@ -106,9 +106,13 @@
   .ch.carry { opacity: .45; }
   .ch.k-sec { color: var(--sec); } .ch.k-bor { color: var(--bor); } .ch.k-minorV { color: var(--minv); } .ch.k-out { color: var(--out); }
   .ch.now { background: var(--accent); color: var(--bg) !important; border-radius: 5px; padding: 0 .3em; opacity: 1; }
-  .cell .tx { line-height: 1.5em; }
+  .cell .tx { line-height: 1.5em; display: inline-block; }
   .cell.sp { margin-left: .7em; }
-  .cell.sung .tx { color: var(--accent-ink); }
+  /* 卡啦 OK 逐字平滑掃色：--p 由 0% 連續推進到 100%，取代單字瞬間變藍 */
+  .row.active .cell .tx {
+    background-image: linear-gradient(90deg, var(--accent) var(--p, 0%), var(--muted) var(--p, 0%));
+    -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  }
   .inst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); }
   .inst .label { font-size: .68em; border-radius: 999px; padding: 1px 10px; margin-right: 6px; background: var(--soft); border: 1px solid var(--line); }
   .inst .ch { font-weight: 700; color: var(--accent); font-size: .85em; padding: 0 .5em; }
@@ -128,8 +132,13 @@
   .diagram.multi { cursor: pointer; }
   .diagram .alt { font-size: 10px; color: var(--faint); margin-top: 2px; }
   .diagram.multi:hover { border-color: var(--accent-line); }
-  /* 設定項目的說明符號 */
-  .settings .item [data-why]::after { content: " ⓘ"; color: var(--faint); font-size: 12px; }
+  /* 極簡單色 SVG 圖示：不依賴 emoji 字型，深淺色自動繼承文字色 */
+  .ic { width: 1em; height: 1em; display: inline-block; vertical-align: -0.15em; flex: none; }
+  button.has-ic { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  /* 設定項目的說明小圓標 */
+  .settings .item [data-why]::after { content: "?"; display: inline-grid; place-items: center; width: 15px; height: 15px;
+                                      margin-left: 5px; border-radius: 50%; border: 1px solid var(--faint);
+                                      color: var(--faint); font-size: 10px; line-height: 1; vertical-align: 1px; }
   /* 使用說明 */
   .help { position: fixed; inset: 0; z-index: 40; display: none; background: rgba(0,0,0,.35); padding: 16px; overflow: auto; }
   .help.open { display: grid; place-items: start center; }
@@ -161,7 +170,7 @@
   #mini .t { font-weight: 600; font-size: 14px; } #mini .a { font-size: 12px; color: var(--muted); }
   #mini .now { text-align: center; min-width: 52px; line-height: 1.05; }
   #mini .now b { display: block; font-size: 21px; color: var(--accent); } #mini .now span { font-size: 11px; color: var(--muted); }
-  #mini .pp { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); font-size: 15px; padding: 0; flex: none; }
+  #mini .pp { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); font-size: 16px; padding: 0; flex: none; display: inline-grid; place-items: center; }
   #mini .prog { height: 3px; background: var(--line); border-radius: 2px; margin-top: 7px; overflow: hidden; }
   #mini .prog i { display: block; height: 100%; width: 0; background: var(--ink); }
   #np.open { display: flex; }
@@ -182,26 +191,32 @@
   #np .dots { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
   #np .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .3; }
   #np .dots i.on { opacity: 1; }
-  #np .lyrics { flex: 1; min-height: 0; overflow: hidden; margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
-  #np .ln { font-size: 17px; line-height: 1.35; color: var(--np-muted); }
-  #np .ln.cur { color: var(--np-ink); font-size: 22px; font-weight: 600; background: var(--np-soft); border-radius: 12px; padding: 6px 8px; margin: 0 -8px; }
+  #np .lyrics { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+                margin-top: 14px; padding: 18px 8px 40px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+  #np .ln { font-size: 17px; line-height: 1.4; color: var(--np-muted); padding: 7px 10px; border-radius: 12px;
+            cursor: pointer; opacity: .75; transition: background-color .2s ease, opacity .2s ease; -webkit-tap-highlight-color: transparent; }
+  #np .ln:active { background: var(--np-soft); }
+  #np .ln.cur { color: var(--np-ink); font-size: 21px; font-weight: 600; opacity: 1; background: var(--np-soft); }
   #np .ln.inst { font-size: 15px; }
   #np .ln .cell { padding-top: 1.15em; }
   #np .ln .cell .ch { font-size: .7em; color: inherit; }
   #np .ln.cur .cell .ch { color: var(--np-accent); }
-  #np .ln .cell.sung .tx { color: inherit; }
+  #np .ln.cur .cell .tx {
+    background-image: linear-gradient(90deg, var(--np-ink) var(--p, 0%), var(--np-muted) var(--p, 0%));
+    -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  }
   #np .ln .ch.now { background: var(--np-ink); color: var(--np-bg) !important; }
   #np .ln .inst { font-size: 1em; }
   #np .ctrl { margin-top: 10px; }
   #np input[type=range] { width: 100%; accent-color: var(--np-ink); margin: 0; }
   #np .times { display: flex; justify-content: space-between; font-size: 11px; color: var(--np-muted); font-variant-numeric: tabular-nums; }
   #np .main { display: flex; justify-content: center; align-items: center; gap: 34px; margin-top: 4px; }
-  #np .main button { border: 0; font-size: 22px; }
-  #np .main .big { width: 58px; height: 58px; border-radius: 50%; background: var(--np-ink); color: var(--np-bg); font-size: 22px; }
+  #np .main button { border: 0; font-size: 24px; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+  #np .main .big { width: 58px; height: 58px; border-radius: 50%; background: var(--np-ink); color: var(--np-bg); font-size: 24px; }
   #np .opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
-  #np .opts > * { font-size: 12px; padding: 5px 2px; border-radius: 10px; border: 1px solid var(--np-line); white-space: nowrap; text-align: center; }
+  #np .opts > * { font-size: 12px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--np-line); white-space: nowrap; text-align: center; }
   #np .opts button.on { background: var(--np-ink); color: var(--np-bg); }
-  #np .opts small { display: block; font-size: 15px; font-weight: 700; }
+  #np .opts small { display: flex; align-items: center; justify-content: center; height: 20px; font-size: 15px; font-weight: 700; }
   #np .tp span { color: var(--np-muted); } #np .tp div { display: flex; align-items: center; justify-content: center; }
   #np .tp button { border: 0; padding: 0 6px; font-size: 16px; } #np .tp b { font-size: 15px; min-width: 1.6em; }
   .tip { position: fixed; z-index: 30; max-width: 280px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.55;
@@ -227,7 +242,7 @@
 <div class="bar">
   <div class="bar-inner">
     <div class="transport">
-      <button id="play" title="播放／暫停（空白鍵）" aria-label="播放">▶</button>
+      <button id="play" title="播放／暫停（空白鍵）" aria-label="播放"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
       <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="播放位置">
       <span id="clock">0:00 / 0:00</span>
       <span class="source" id="source"><button data-src="audio">音檔</button><button data-src="yt">YouTube</button></span>
@@ -237,8 +252,8 @@
     <div class="group"><select id="labelMode" aria-label="顯示">
       <option value="chord">和弦</option><option value="degree">級數</option><option value="both">和弦＋級數</option>
     </select></div>
-    <button id="settingsBtn" aria-expanded="false">⚙ 設定</button>
-    <button id="helpBtn" aria-label="使用說明">？ 說明</button>
+    <button id="settingsBtn" class="has-ic" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>設定</button>
+    <button id="helpBtn" class="has-ic" aria-label="使用說明"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.9c0 1.6-2.3 2.1-2.3 3.4"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>說明</button>
   </div>
   <div class="settings" id="settings">
     <div class="item"><span data-why="放慢播放速度練習，音高不會變。">速度</span><span class="ctrl"><select id="speed">
@@ -272,14 +287,14 @@
 <main id="sheet"></main>
 <p class="note">和弦、歌詞、段落與小節線由程式自動辨識，可能有錯誤；點任一句可以從那裡開始播放。級數以大調的 1 為主音（小調歌曲以關係大調計算，例如 Em 寫成 6m）。</p>
 <div class="help" id="help" role="dialog" aria-modal="true" aria-label="使用說明"><div class="card">
-  <button class="close" id="helpClose" aria-label="關閉">✕</button>
+  <button class="close icon" id="helpClose" aria-label="關閉"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2>怎麼用「跟譜」</h2>
   <h3>播放與練習</h3>
   <ul>
-    <li>按 ▶ 播放，正在唱的那句會亮起、唱到的字變色；<b>點任何一句</b>就從那裡開始播。</li>
+    <li>按「播放」後，正在唱的那句會亮起並以卡啦 OK 方式平滑推進；<b>點任何一句</b>就從那裡開始播。</li>
     <li>上方的段落按鈕（主歌、副歌…）可以直接跳過去。</li>
     <li>「音檔／YouTube」切換聲音來源。</li>
-    <li>⚙ 設定裡可以放慢速度、放大字、切換深色模式。</li>
+    <li>「設定」裡可以放慢速度、放大字、切換深色模式。</li>
   </ul>
   <h3>和弦</h3>
   <ul>
@@ -290,7 +305,7 @@
     <li>上方的<b>和弦圖點一下可以換按法</b>（例如開放和弦／封閉和弦），會記住你的選擇。</li>
     <li>「|」是小節線，淡色的和弦表示這一小節延續前面的和弦。</li>
   </ul>
-  <h3>和聲上色（⚙ 設定裡打開）</h3>
+  <h3>和聲上色（在「設定」裡打開）</h3>
   <ul>
     <li><span class="k dia">藍・順階和弦</span>：完全由這個調的音階組成（C 調的 C、Dm、Em、F、G、Am），大部分的歌以它為主。</li>
     <li><span class="k sec">桃紅・副屬和弦</span>：暫時當作別的和弦的 V，把音樂推向下一個和弦，例如 C 調的 E7 → Am。</li>
@@ -311,13 +326,13 @@
     <div class="cover" id="miniCover"></div>
     <div class="meta"><div class="t" id="miniTitle"></div><div class="a" id="miniSub"></div></div>
     <div class="now"><b id="miniNow">–</b><span id="miniNext"></span></div>
-    <button class="pp" id="miniPlay" aria-label="播放">▶</button>
+    <button class="pp" id="miniPlay" aria-label="播放"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
   </div>
   <div class="prog"><i id="miniProg"></i></div>
 </div>
 <div id="np" role="dialog" aria-modal="true" aria-label="正在播放">
   <div class="head">
-    <button id="npClose" aria-label="收起">⌄</button>
+    <button id="npClose" aria-label="收起"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="title"><span id="npTitle"></span><small id="npSection"></small></div>
     <button id="npSheet" aria-label="回到完整譜面" style="font-size:13px">譜面</button>
   </div>
@@ -327,20 +342,20 @@
     <input type="range" id="npSeek" min="0" max="1000" step="1" value="0" aria-label="播放位置">
     <div class="times"><span id="npT">0:00</span><span id="npD">0:00</span></div>
     <div class="main">
-      <button id="npPrev" aria-label="上一段">⏮</button>
-      <button class="big" id="npPlay" aria-label="播放">▶</button>
-      <button id="npNext" aria-label="下一段">⏭</button>
+      <button id="npPrev" aria-label="上一段"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="6" width="2.4" height="12" rx="1"/><path d="M18.5 6.5v11L9 12z"/></svg></button>
+      <button class="big" id="npPlay" aria-label="播放"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+      <button id="npNext" aria-label="下一段"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 6.5v11L15 12z"/><rect x="16.6" y="6" width="2.4" height="12" rx="1"/></svg></button>
     </div>
     <div class="opts">
       <div class="tp"><span>轉調</span><div><button id="npDown" aria-label="降半音">−</button><b id="npTr">0</b><button id="npUp" aria-label="升半音">＋</button></div></div>
       <button id="npCapo"><small id="npCapoV">0</small>Capo</button>
       <button id="npSpeed"><small id="npSpeedV">1×</small>速度</button>
-      <button id="npLoop"><small>⟳</small>段落循環</button>
+      <button id="npLoop"><small><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></small>段落循環</button>
     </div>
   </div>
 </div>
 <div class="tip" id="tip"></div>
-<button id="backToPlay">↓ 回到播放位置</button>
+<button id="backToPlay" class="has-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>回到播放位置</button>
 
 <script>/*__SOUNDTOUCH__*/</script>
 <script>
@@ -699,11 +714,17 @@ const player = {
 };
 function setEngine(text) { $("engine").textContent = text; }
 function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, "0")}`; }
+const SVG_PLAY = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+const SVG_PAUSE = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5.5" width="4.2" height="13" rx="1"/><rect x="13.8" y="5.5" width="4.2" height="13" rx="1"/></svg>';
+function setPlayIcon(el, playing) {
+  const mode = playing ? "pause" : "play";
+  if (el.dataset.ic !== mode) { el.dataset.ic = mode; el.innerHTML = playing ? SVG_PAUSE : SVG_PLAY; }
+  el.setAttribute("aria-label", playing ? "暫停" : "播放");
+}
 let seeking = false;
 function updateTransport() {
   const d = player.duration(), t = player.time();
-  $("play").textContent = player.isPlaying() ? "❚❚" : "▶";
-  $("play").setAttribute("aria-label", player.isPlaying() ? "暫停" : "播放");
+  setPlayIcon($("play"), player.isPlaying());
   if (!seeking) $("seek").value = d ? (Math.max(0, t) / d * 100).toFixed(1) : 0;
   $("clock").textContent = `${fmt(t)} / ${fmt(d)}`;
 }
@@ -755,7 +776,7 @@ function renderDiagrams() {
     const n = v.list.length, i = n ? (voicing[label] || 0) % n : 0;
     return `<div class="diagram${n > 1 ? " multi" : ""}" data-label="${esc(label)}"${n > 1 ? ` title="點一下換按法"` : ""}>` +
       `<div class="name">${esc(label)}</div>${state.labelMode !== "chord" ? `<div class="deg">${esc(v.deg)}</div>` : ""}` +
-      `${n ? diagramSVG(v.list[i]) : "<div style='height:78px'></div>"}${n > 1 ? `<div class="alt">按法 ${i + 1}/${n} ⇆</div>` : ""}</div>`;
+      `${n ? diagramSVG(v.list[i]) : "<div style='height:78px'></div>"}${n > 1 ? `<div class="alt">按法 ${i + 1}/${n}・換</div>` : ""}</div>`;
   }).join("");
   $("diagrams").querySelectorAll(".diagram.multi").forEach(el => el.onclick = () => {
     const label = el.dataset.label; voicing[label] = (voicing[label] || 0) + 1;
@@ -777,13 +798,19 @@ function renderSheet() {
         : row.chords.map(one).join("");
       return head + `<div class="inst"><span class="label">${esc(row.label)}</span>${body}</div></div>`;
     }
-    const cells = row.cells.map(c => {
+    const cells = row.cells.map((c, idx) => {
       let ch = `<span class="ch"></span>`;
       const bar = c.bar ? `<i class="bl">|</i>` : "";
       if (c.chord) { const a = chordAttrs(c.chord);
         ch = `<span class="ch${c.carry ? " carry" : ""}${c.barcarry ? " bc" : ""}${a.cls}"${a.data} data-t="${c.carry ? row.start : c.t}">${bar}${labelHTML(c.chord)}</span>`; }
       else if (bar) ch = `<span class="ch">${bar}</span>`;
-      return `<span class="cell${c.sp ? " sp" : ""}" data-t="${c.t}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span></span>`;
+      let nextT = row.end;
+      for (let j = idx + 1; j < row.cells.length; j++) {
+        if (row.cells[j].t > c.t + 0.01) { nextT = row.cells[j].t; break; }
+      }
+      const dur = Math.max(0.14, Math.min((nextT || (c.t + 0.35)) - c.t, 1.8));
+      const endT = (c.t + dur).toFixed(3);
+      return `<span class="cell${c.sp ? " sp" : ""}" data-t="${c.t}" data-e="${endT}">${ch}<span class="tx">${esc(c.c) || "&ensp;&ensp;"}</span></span>`;
     }).join("");
     return head + `<div class="lyric">${cells}</div></div>`;
   }).join("");
@@ -792,6 +819,8 @@ function renderSheet() {
   $("sheet").style.fontSize = state.size + "px";
   spaceChords();
   rowEls = [...document.querySelectorAll(".row")];
+  npLyricsDirty = true;
+  npBandKey = "";
   chordEls = [...document.querySelectorAll(".ch[data-t]")].filter(e => !e.classList.contains("carry"))
               .sort((a, b) => a.dataset.t - b.dataset.t);
   rowEls.forEach(el => el.addEventListener("click", e => {
@@ -825,15 +854,29 @@ function backToPlay() {
   manualUntil = 0; $("backToPlay").classList.remove("show");
   if (rowEls[lastRow]) rowEls[lastRow].scrollIntoView({block: "center", behavior: "smooth"});
 }
+function setKaraoke(rowEl, t) {
+  if (!rowEl) return;
+  for (const c of rowEl.querySelectorAll(".cell")) {
+    const s = +c.dataset.t, e = +c.dataset.e || (s + 0.3);
+    const ratio = t <= s ? 0 : t >= e ? 1 : (t - s) / Math.max(0.08, e - s);
+    c.style.setProperty("--p", (ratio * 100).toFixed(1) + "%");
+  }
+}
+function clearKaraoke(rowEl) {
+  if (!rowEl) return;
+  for (const c of rowEl.querySelectorAll(".cell")) c.style.removeProperty("--p");
+}
 function tick(force) {
   const playing = player.isPlaying();
   const t = player.time() + state.offset;
   let r = -1;
   for (let i = 0; i < rowEls.length; i++) if (+rowEls[i].dataset.start <= t) r = i;
   if (r !== lastRow || force) {
+    if (lastRow >= 0 && rowEls[lastRow] && lastRow !== r) {
+      rowEls[lastRow].classList.remove("active");
+      clearKaraoke(rowEls[lastRow]);
+    }
     rowEls.forEach((el, i) => el.classList.toggle("active", i === r));
-    // 換句時把其他句的「已唱」顏色清掉：往回跳轉時，後面沒唱到的字才會變回原本的顏色
-    document.querySelectorAll(".cell.sung").forEach(c => { if (!rowEls[r] || !rowEls[r].contains(c)) c.classList.remove("sung"); });
     if (r >= 0 && state.follow && playing) {
       if (Date.now() < manualUntil) $("backToPlay").classList.add("show");
       else { $("backToPlay").classList.remove("show"); rowEls[r].scrollIntoView({block: "center", behavior: "smooth"}); }
@@ -847,14 +890,14 @@ function tick(force) {
     if (current && playing) current.classList.add("now");
     lastChord = current;
   }
-  if (r >= 0) rowEls[r].querySelectorAll(".cell").forEach(c => c.classList.toggle("sung", +c.dataset.t <= t));
+  if (r >= 0) setKaraoke(rowEls[r], t);
   updateTransport();
   if (typeof npUpdate === "function") npUpdate(force);
 }
 
 /* ---------- 手機播放列＋全螢幕播放畫面（窄螢幕才出現） ---------- */
 const np = {open: false, row: -2, loop: null};
-let npSeeking = false;
+let npSeeking = false, npBandKey = "", npRowEls = [], npActiveChord = null, npManualUntil = 0, npLyricsDirty = true;
 function songHue() { let h = 0; for (const ch of SONG.title) h = (h * 31 + ch.codePointAt(0)) % 360; return h; }
 function isDark() {
   const v = document.documentElement.dataset.theme;
@@ -899,33 +942,42 @@ function nextChordAfter(t) {
 }
 function sectionAt(t) { let i = -1; (SONG.sections || []).forEach((s, k) => { if (s.start - 0.3 <= t) i = k; }); return i; }
 function sectionEnd(i) { const s = SONG.sections || []; return s[i + 1] ? s[i + 1].start : (player.duration() || 1e9); }
-function npBand(t) {
+function npBand(t, force) {
   let i = 0; for (let k = 0; k < NP_BARS.length; k++) if (NP_BARS[k].s - 0.05 <= t) i = k;
-  const beats = SONG.beats || [], cells = [];
+  const beats = SONG.beats || [], curBar = NP_BARS[i];
+  let inBar = [], on = 0;
+  if (curBar) {
+    inBar = beats.filter(x => x >= curBar.s - 0.05 && x < curBar.e - 0.05);
+    if (inBar.length < 2 || inBar.length > 8) inBar = [0, 1, 2, 3].map(q => curBar.s + (curBar.e - curBar.s) * q / 4);
+    on = inBar.filter(x => x <= t + 0.03).length;
+  }
+  const key = `${i}|${on}|${state.transpose}|${state.capo}|${state.simple}|${state.labelMode}`;
+  if (!force && key === npBandKey) return;
+  npBandKey = key;
+  const cells = [];
   for (let k = i; k < i + 4; k++) {
     const b = NP_BARS[k];
     if (!b) { cells.push(`<div class="bar-cell far"><b>&nbsp;</b></div>`); continue; }
     const names = chordsIn(b.s, b.e);
     let extra = "";
-    if (k === i) {
-      let inBar = beats.filter(x => x >= b.s - 0.05 && x < b.e - 0.05);
-      if (inBar.length < 2 || inBar.length > 8) inBar = [0, 1, 2, 3].map(q => b.s + (b.e - b.s) * q / 4);
-      const on = inBar.filter(x => x <= t + 0.03).length;
-      extra = `<div class="dots">${inBar.map((_, q) => `<i class="${q < on ? "on" : ""}"></i>`).join("")}</div>`;
-    } else if (k === i + 1) extra = `<div class="lbl">下一個</div>`;
+    if (k === i) extra = `<div class="dots">${inBar.map((_, q) => `<i class="${q < on ? "on" : ""}"></i>`).join("")}</div>`;
+    else if (k === i + 1) extra = `<div class="lbl">下一個</div>`;
     cells.push(`<div class="bar-cell${k === i ? " cur" : k > i + 1 ? " far" : ""}"><b class="${names.length > 1 ? "two" : ""}">${esc(names.join(" ") || "–")}</b>${extra}</div>`);
   }
   $("npBand").innerHTML = cells.join("");
 }
-function npLyrics(r) {
-  const start = Math.max(0, r - 1), html = [];
-  for (let k = start; k < Math.min(rowEls.length, start + 8); k++) {
-    const el = rowEls[k], lyric = el.querySelector(".lyric");
+function buildNpLyrics() {
+  const html = rowEls.map((el, k) => {
+    const lyric = el.querySelector(".lyric");
     const inner = lyric ? lyric.outerHTML : `<div class="inst">${el.innerHTML}</div>`;
-    html.push(`<div class="ln${k === r ? " cur" : ""}${lyric ? "" : " inst"}">${inner}</div>`);
-  }
-  $("npLyrics").innerHTML = html.join("");
-  $("npLyrics").querySelectorAll(".time, .label").forEach(x => x.remove());
+    return `<div class="ln${lyric ? "" : " inst"}" data-i="${k}" data-start="${el.dataset.start}">${inner}</div>`;
+  });
+  const box = $("npLyrics");
+  box.innerHTML = html.join("");
+  box.querySelectorAll(".time, .label").forEach(x => x.remove());
+  npRowEls = [...box.querySelectorAll(".ln")];
+  npActiveChord = null;
+  np.row = -2;
 }
 function npUpdate(force) {
   if (!document.body.classList.contains("mobile-player")) return;
@@ -933,21 +985,48 @@ function npUpdate(force) {
   const cur = chordAt(t), nxt = nextChordAfter(t), si = sectionAt(t);
   $("miniNow").textContent = cur ? shown(cur.chord) : "–";
   $("miniNext").textContent = nxt ? "下 " + shown(nxt.chord) : "";
-  $("miniPlay").textContent = playing ? "❚❚" : "▶";
-  $("miniPlay").setAttribute("aria-label", playing ? "暫停" : "播放");
+  setPlayIcon($("miniPlay"), playing);
   $("miniProg").style.width = d ? (Math.max(0, raw) / d * 100).toFixed(2) + "%" : "0";
   $("miniSub").textContent = (si >= 0 ? SONG.sections[si].label + "・" : "") + SONG.artist;
   if (np.loop && playing && raw >= np.loop.end - 0.05) { player.seek(np.loop.start); return; }
   if (!np.open) return;
-  npBand(t);
+  npBand(t, force);
+  const rebuilt = npLyricsDirty || npRowEls.length !== rowEls.length;
+  if (rebuilt) { buildNpLyrics(); npLyricsDirty = false; }
   let r = 0; for (let i = 0; i < rowEls.length; i++) if (+rowEls[i].dataset.start <= t) r = i;
-  if (r !== np.row || force) { np.row = r; npLyrics(r); }
-  $("npLyrics").querySelectorAll(".ln.cur .cell").forEach(c => c.classList.toggle("sung", +c.dataset.t <= t));
-  $("npLyrics").querySelectorAll(".ch.now").forEach(c => c.classList.remove("now"));
-  if (playing) { const c = [...$("npLyrics").querySelectorAll(".ln.cur .ch[data-t]")].filter(c => +c.dataset.t <= t + 0.05).pop(); if (c) c.classList.add("now"); }
+  if (r !== np.row || force) {
+    if (np.row >= 0 && npRowEls[np.row]) {
+      npRowEls[np.row].classList.remove("cur");
+      clearKaraoke(npRowEls[np.row]);
+    }
+    np.row = r;
+    const activeEl = npRowEls[r];
+    if (activeEl) {
+      activeEl.classList.add("cur");
+      if (rebuilt || Date.now() >= npManualUntil) {
+        const box = $("npLyrics");
+        const top = Math.max(0, activeEl.offsetTop - box.clientHeight * 0.28);
+        box.scrollTo({top, behavior: rebuilt ? "auto" : "smooth"});
+      }
+    }
+  }
+  const activeEl = npRowEls[r];
+  if (activeEl) {
+    setKaraoke(activeEl, t);
+    let chEl = null;
+    if (playing) {
+      for (const c of activeEl.querySelectorAll(".ch[data-t]")) {
+        if (+c.dataset.t <= t + 0.05) chEl = c; else break;
+      }
+    }
+    if (chEl !== npActiveChord) {
+      if (npActiveChord) npActiveChord.classList.remove("now");
+      if (chEl) chEl.classList.add("now");
+      npActiveChord = chEl;
+    }
+  }
   $("npSection").textContent = si >= 0 ? SONG.sections[si].label + (np.loop ? "・循環中" : "") : "";
-  $("npPlay").textContent = playing ? "❚❚" : "▶";
-  $("npPlay").setAttribute("aria-label", playing ? "暫停" : "播放");
+  setPlayIcon($("npPlay"), playing);
   if (!npSeeking) $("npSeek").value = d ? Math.round(Math.max(0, raw) / d * 1000) : 0;
   $("npT").textContent = fmt(raw); $("npD").textContent = fmt(d);
   $("npTr").textContent = (state.transpose > 0 ? "+" : "") + state.transpose;
@@ -957,9 +1036,9 @@ function npUpdate(force) {
 function npOpen(open) {
   np.open = open; $("np").classList.toggle("open", open);
   document.documentElement.style.overflow = open ? "hidden" : "";
-  if (open) { npColors(); np.row = -2; npUpdate(true); }
+  if (open) { npColors(); npBandKey = ""; npManualUntil = 0; npLyricsDirty = true; npUpdate(true); }
 }
-function npCover() { $("miniCover").textContent = SONG.key ? keyLabel(state.transpose) : "♪"; }
+function npCover() { $("miniCover").textContent = SONG.key ? keyLabel(state.transpose) : "譜"; }
 let mobileReady = false;
 function setupMobilePlayer() {
   // 可能在之後才拿到音檔時再呼叫一次，所以只做一次
@@ -977,8 +1056,18 @@ function setupMobilePlayer() {
   $("npClose").onclick = () => npOpen(false);
   $("npSheet").onclick = () => { npOpen(false); if (rowEls[lastRow]) rowEls[lastRow].scrollIntoView({block: "center"}); };
   let y0 = null;
-  $("np").addEventListener("touchstart", e => { y0 = e.target.closest("input, .opts, .main") ? null : e.touches[0].clientY; }, {passive: true});
-  $("np").addEventListener("touchend", e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 90) npOpen(false); y0 = null; }, {passive: true});
+  for (const dragArea of [$("np").querySelector(".head"), $("npBand")]) {
+    dragArea.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; }, {passive: true});
+    dragArea.addEventListener("touchend", e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) npOpen(false); y0 = null; }, {passive: true});
+  }
+  for (const ev of ["touchstart", "wheel"]) $("npLyrics").addEventListener(ev, () => { npManualUntil = Date.now() + 4000; }, {passive: true});
+  $("npLyrics").addEventListener("click", e => {
+    const ln = e.target.closest(".ln[data-start]");
+    if (!ln) return;
+    npManualUntil = 0;
+    player.play(Math.max(0, +ln.dataset.start - 0.35));
+    npUpdate(true);
+  });
   $("npSeek").addEventListener("input", () => { npSeeking = true; $("npT").textContent = fmt($("npSeek").value / 1000 * player.duration()); });
   $("npSeek").addEventListener("change", () => { npSeeking = false; player.seek($("npSeek").value / 1000 * player.duration()); });
   const jump = dir => {

@@ -51,3 +51,31 @@ def test_write_page_keeps_player_features(tmp_path, song):
         assert f'id="{ident}"' in html, ident
     assert "SoundTouchLib" in html
     assert re.search(r"offset: 0\.3\b", script_of(html))
+
+
+def test_卡啦OK平滑掃色與手機播放畫面可點選捲動(tmp_path, song):
+    out = tmp_path / "page.html"
+    sheet_builder.write_page(song, "audio.m4a", str(out))
+    html = out.read_text(encoding="utf-8")
+    js = script_of(html)
+    # 卡啦 OK 漸層掃色樣式與結束時間屬性
+    assert "background-clip: text" in html and "-webkit-background-clip: text" in html
+    assert "var(--p" in html
+    assert 'data-e="' in js
+    assert "setKaraoke" in js
+    # 手機播放畫面可捲動、可點選跳播，且 npBand 有快取避免每幀重繪
+    assert "overflow-y: auto" in html
+    assert "npBandKey" in js
+    assert "buildNpLyrics" in js
+    assert 'closest(".ln[data-start]")' in js
+
+
+def test_介面不使用類emoji符號_改用單色SVG圖示(tmp_path, song):
+    out = tmp_path / "page.html"
+    sheet_builder.write_page(song, "audio.m4a", str(out))
+    html = out.read_text(encoding="utf-8")
+    for sym in ("⏮", "⏭", "▶", "⚙", "ⓘ", "⟳", "⇆", "♪"):
+        assert sym not in html, f"不應包含可能被手機轉成 emoji 的符號：{sym}"
+    for ident in ("play", "settingsBtn", "npClose", "npPrev", "npPlay", "npNext", "npLoop"):
+        m = re.search(rf'id="{ident}"[^>]*>.*?</button>', html, re.S)
+        assert m and "<svg" in m.group(0), f"按鈕 {ident} 應使用單色 SVG 圖示"

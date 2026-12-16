@@ -375,3 +375,11 @@ def test_歌曲操作區包含互動譜新分頁按鈕與PDF預覽連結(tmp_pat
     assert 'target="_blank"' in card
     assert "https://a.example/gradio_api/file=" in card
     assert "互動譜" in card and "PDF" in card
+
+
+def test_深色模式字體對比使用Gradio主題變數():
+    style = colab_app.APP_STYLE
+    assert "--block-background-fill" in style
+    assert "--body-text-color" in style
+    assert "background:#fff" not in style
+    assert "background:#f9fafb" not in style

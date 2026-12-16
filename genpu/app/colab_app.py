@@ -17,15 +17,17 @@ from genpu.sheet.sheet_pdf import build_song_pdf
 AUDIO_PREFIX = 'src="/gradio_api/file='
 INVALID_FILENAME_CHARS = re.compile(r'[\\/:*?"<>|\r\n]+')
 APP_STYLE = """<style>
-.genpu-card{border:1px solid #e5e7eb;border-radius:14px;padding:16px;background:#fff;color:#111827;margin:6px 0}
-.genpu-card .genpu-title{font-size:18px;font-weight:700;margin:0 0 4px}
-.genpu-card .genpu-sub{font-size:14px;color:#6b7280;margin:0 0 12px}
+.genpu-card{border:1px solid var(--border-color-primary, #d1d5db);border-radius:14px;padding:16px;
+background:var(--block-background-fill, #ffffff);color:var(--body-text-color, #111827) !important;margin:6px 0}
+.genpu-card .genpu-title{font-size:18px;font-weight:700;margin:0 0 4px;color:var(--body-text-color, #111827) !important}
+.genpu-card .genpu-sub{font-size:14px;color:var(--body-text-color-subdued, #6b7280) !important;margin:0 0 12px}
 .genpu-btns{display:flex;flex-wrap:wrap;gap:10px}
 .genpu-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;
 font-size:15px;font-weight:600;text-decoration:none !important;flex:1 1 200px;text-align:center;box-sizing:border-box}
-.genpu-btn-primary{background:#2563eb;color:#fff !important;border:1px solid #2563eb}
-.genpu-btn-secondary{background:#eff6ff;color:#1d4ed8 !important;border:1px solid #bfdbfe}
-.genpu-hint{padding:14px 16px;border-radius:12px;background:#f9fafb;border:1px solid #e5e7eb;color:#4b5563;font-size:14px}
+.genpu-btn-primary{background:#2563eb !important;color:#ffffff !important;border:1px solid #2563eb}
+.genpu-btn-secondary{background:rgba(37,99,235,0.16) !important;color:var(--body-text-color, #1d4ed8) !important;border:1px solid rgba(59,130,246,0.55)}
+.genpu-hint{padding:14px 16px;border-radius:12px;background:var(--block-background-fill, #f3f4f6);
+border:1px solid var(--border-color-primary, #d1d5db);color:var(--body-text-color, #1f2937) !important;font-size:14px;line-height:1.5}
 .genpu-table td:focus,.genpu-table td:focus-within,.genpu-table .selected{outline:none !important;box-shadow:none !important}
 </style>"""
 
