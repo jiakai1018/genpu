@@ -88,10 +88,10 @@ python -m genpu.core.pipeline --song S001 [--lyrics lyrics.txt]     # 先用 lib
 
 **單元測試**（不需要音檔與 GPU）
 ```bash
-pip install pytest reportlab librosa soundfile numpy scipy
+pip install pytest reportlab pypdf librosa soundfile numpy scipy requests opencc-python-reimplemented
 python3 -m pytest
 ```
-其中 `tests/test_chord_eval.py` 會用 `results/` 內附的辨識結果重算正確率，確認與 `results/*_summary.csv` 的紀錄一致；目前全套測試共 **117 passed, 1 skipped**（本機未裝 OpenCC 時跳過 1 項）。
+其中 `tests/test_chord_eval.py` 會用 `results/` 內附的辨識結果重算正確率，確認與 `results/*_summary.csv` 的紀錄一致；`tests/test_library.py` 直接測上傳驗證（TC1／TC2）。本機實測 **123 passed, 1 skipped**（跳過的是需要 `opencc-python-reimplemented` 的測試）；相依套件齊備時是否全過：未驗證。
 
 **和弦辨識（合成測試組，TC6）**
 ```bash
@@ -110,7 +110,7 @@ python -m tools.run_chord_tests --method template # 模板法（對照組）
 
 在 macOS（Python 3.14、librosa 1.0.1）重跑模板法得到 83.6%（調性 8/8），與紀錄的 80.2% 不同；原紀錄環境要求 librosa 1.1 以上，推測差異來自套件版本，未確認。深度學習模型在該環境沒有安裝 lv-chordia，未重跑。
 
-**真實歌曲（TC7）**：擴大實測 15 首範圍內華語流行歌＋1 首範圍外壓力測試〈大火〉（16 首）：深度學習 `lv-chordia` 範圍內平均 **87.5%**（中位數 89.5%、15/15 通過 60% 標準、調性 13/15），遠優於傳統模板法 **56.6%**（6/15 達標）；壓力測試〈大火〉為 42.6%；歌詞對齊 16/16 首 0 崩潰（早期 7 首紀錄詳見 [docs/報告補充_陳佳楷.md](docs/報告補充_陳佳楷.md)，完整 16 首數據詳見期末報告）。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `tools/evaluate_chords.py` 說明），`tools/run_chord_tests.py` 找不到同名音檔的答案會自動略過。
+**真實歌曲（TC7）**：擴大實測 15 首範圍內華語流行歌＋1 首範圍外壓力測試〈大火〉（16 首）：深度學習 `lv-chordia` 範圍內與網路吉他譜的一致率平均 **87.5%**（中位數 89.5%、15/15 通過 60% 標準、調性 13/15），遠優於傳統模板法 **56.6%**（6/15 達標）；壓力測試〈大火〉為 42.6%；歌詞對齊 16/16 首 0 崩潰（逐句誤差秒數尚未量測；完整 16 首數據詳見期末報告）。這些歌的音檔與答案檔有著作權疑慮，**不在 repo 內**；要重跑請自行把音檔放進 `test_audio/`、答案放進 `answers/`（格式見 `tools/evaluate_chords.py` 說明），`tools/run_chord_tests.py` 找不到同名音檔的答案會自動略過。
 
 ## 版權與使用規範
 
